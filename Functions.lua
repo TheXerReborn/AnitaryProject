@@ -89,6 +89,11 @@ local defaultSettings = {
     Auto_Store_Fruit            = false,
     Auto_Buso                   = true,
     Auto_Ken                    = false,
+    UI_Accent                   = "Cyan",
+    UI_Minimize_Mode            = "Mini",
+    UI_Width                    = 600,
+    UI_Height                   = 400,
+    UI_Transparency             = 0,
 }
 
 _G.SST = defaultSettings
@@ -991,6 +996,60 @@ task.spawn(function()
     end
 end)
 
+-- 9. Anti-AFK (ป้องกันโดนเตะเมื่อเปิดฟาร์มยาว)
+pcall(function()
+    local vu = game:GetService("VirtualUser")
+    LocalPlayer.Idled:Connect(function()
+        vu:CaptureController()
+        vu:ClickButton2(Vector2.new())
+    end)
+end)
+
+-- 10. Auto Random Fruit Loop (Beta)
+task.spawn(function()
+    while task.wait(30) do
+        if _G.SST.Auto_Random_Fruit then
+            pcall(function()
+                ReplicatedStorage.Remotes.CommF_:InvokeServer("Cousin", "Buy")
+            end)
+        end
+    end
+end)
+
+-- 11. Auto Chest Loop (Beta)
+task.spawn(function()
+    while task.wait(0.25) do
+        if _G.SST.Auto_Chest then
+            pcall(function()
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+                local nearest, minDist = nil, math.huge
+                for _, obj in ipairs(workspace:GetDescendants()) do
+                    if (obj.Name == "Chest1" or obj.Name == "Chest2" or obj.Name == "Chest3") and obj:IsA("BasePart") then
+                        local d = (obj.Position - hrp.Position).Magnitude
+                        if d < minDist then
+                            minDist = d
+                            nearest = obj
+                        end
+                    end
+                end
+                if nearest then
+                    Tween(nearest.CFrame)
+                end
+            end)
+        end
+    end
+end)
+
+-- Helper: รีเซ็ตการตั้งค่ากลับเป็นค่าเริ่มต้น
+local function ResetSettings()
+    for k, v in pairs(defaultSettings) do
+        _G.SST[k] = v
+    end
+    SS()
+end
+
 return {
     -- World Flags
     World1          = World1,
@@ -1001,6 +1060,7 @@ return {
     Settings        = _G.SST,
     SaveSettings    = SS,
     LoadSetting     = LoadSetting,
+    ResetSettings   = ResetSettings,
 
     -- Data Lists
     Materials       = Materials,

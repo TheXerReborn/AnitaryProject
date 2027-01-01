@@ -145,6 +145,8 @@ function Update:AddWindow(hubName, logo, keybind)
     local originalPos = UDim2.new(0.5, 0, 0.5, 0)
     local isMinimized = false
     local minimizeMode = "Mini"
+    local accentColor = Color3.fromRGB(0, 255, 255)
+    local islandStatus = ""
 
     local function toggleRestore()
         local restoreBtn = IDekhere_Hub:FindFirstChild("RestoreButton")
@@ -154,7 +156,7 @@ function Update:AddWindow(hubName, logo, keybind)
             if minimizeMode == "Dynamic Island" then
                 restoreBtn:Destroy()
                 Main.Visible = true
-                Main.Size = UDim2.new(0, 190, 0, 32)
+                Main.Size = UDim2.new(0, 210, 0, 32)
                 Main.Position = UDim2.new(0.5, 0, 0, 28)
                 Main.BackgroundTransparency = 0
                 if mainCorner then
@@ -199,26 +201,29 @@ function Update:AddWindow(hubName, logo, keybind)
                     }):Play()
                 end
                 local morphTween = TweenService:Create(Main, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut), {
-                    Size = UDim2.new(0, 190, 0, 32),
+                    Size = UDim2.new(0, 210, 0, 32),
                     Position = UDim2.new(0.5, 0, 0, 28),
                     BackgroundTransparency = 0
                 })
                 morphTween:Play()
                 morphTween.Completed:Connect(function()
                     Main.Visible = false
+                    local existing = IDekhere_Hub:FindFirstChild("RestoreButton")
+                    if existing then existing:Destroy() end
+
                     local pill = Instance.new("TextButton", IDekhere_Hub)
                     pill.Name = "RestoreButton"
                     pill.AnchorPoint = Vector2.new(0.5, 0)
-                    pill.Size = UDim2.new(0, 165, 0, 28)
+                    pill.Size = UDim2.new(0, 175, 0, 28)
                     pill.Position = UDim2.new(0.5, 0, 0, 12)
                     pill.BackgroundColor3 = Color3.fromRGB(12, 12, 14)
-                    pill.Text = "●  " .. hubName
+                    pill.Text = (islandStatus ~= "" and ("●  " .. islandStatus) or ("●  " .. hubName))
                     pill.Font = Enum.Font.Code
                     pill.TextColor3 = accentColor
                     pill.TextSize = 12
                     pill.AutoButtonColor = false
+                    pill.Active = true
                     pill.ZIndex = 9999
-                    pill.Draggable = true
 
                     Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
                     local s = Instance.new("UIStroke", pill)
@@ -226,7 +231,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     s.Thickness = 1.2
 
                     TweenService:Create(pill, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                        Size = UDim2.new(0, 190, 0, 32)
+                        Size = UDim2.new(0, 210, 0, 32)
                     }):Play()
 
                     pill.MouseButton1Click:Connect(toggleRestore)
@@ -330,12 +335,80 @@ function Update:AddWindow(hubName, logo, keybind)
     local uitab = {}
     local firstTab = true
     local tabOrder = 0
-    local accentColor = Color3.fromRGB(0, 255, 255)
     local secretTabBtn = nil
     local secretPasscode = "1234"
     local secretUnlocked = false
     local clickCount = 0
     local lastClickTime = 0
+
+    -- Helper: อัปเดตข้อความสถานะบน Dynamic Island
+    function uitab:SetIslandStatus(text)
+        islandStatus = tostring(text or "")
+        local pill = IDekhere_Hub:FindFirstChild("RestoreButton")
+        if pill and pill:IsA("TextButton") then
+            pill.Text = (islandStatus ~= "" and ("●  " .. islandStatus) or ("●  " .. hubName))
+        end
+    end
+
+    -- Helper: Toast Notification สไตล์ macOS
+    function uitab:Notify(title, msg, duration)
+        if _G.SST and _G.SST.Disible_Notifications then return end
+        duration = duration or 2.5
+        task.spawn(function()
+            local existing = IDekhere_Hub:FindFirstChild("ToastNotif")
+            if existing then existing:Destroy() end
+
+            local toast = Instance.new("Frame", IDekhere_Hub)
+            toast.Name = "ToastNotif"
+            toast.AnchorPoint = Vector2.new(1, 1)
+            toast.Position = UDim2.new(1, 260, 1, -18)
+            toast.Size = UDim2.new(0, 240, 0, 52)
+            toast.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+            toast.ZIndex = 10000
+            Instance.new("UICorner", toast).CornerRadius = UDim.new(0, 8)
+            local stroke = Instance.new("UIStroke", toast)
+            stroke.Color = accentColor
+            stroke.Thickness = 1
+
+            local tLbl = Instance.new("TextLabel", toast)
+            tLbl.Size = UDim2.new(1, -16, 0, 20)
+            tLbl.Position = UDim2.new(0, 10, 0, 6)
+            tLbl.BackgroundTransparency = 1
+            tLbl.Text = tostring(title or hubName)
+            tLbl.Font = Enum.Font.Code
+            tLbl.TextColor3 = accentColor
+            tLbl.TextSize = 12
+            tLbl.TextXAlignment = Enum.TextXAlignment.Left
+            tLbl.ZIndex = 10001
+
+            local mLbl = Instance.new("TextLabel", toast)
+            mLbl.Size = UDim2.new(1, -16, 0, 20)
+            mLbl.Position = UDim2.new(0, 10, 0, 26)
+            mLbl.BackgroundTransparency = 1
+            mLbl.Text = tostring(msg or "")
+            mLbl.Font = Enum.Font.Code
+            mLbl.TextColor3 = Color3.fromRGB(225, 225, 225)
+            mLbl.TextSize = 11
+            mLbl.TextXAlignment = Enum.TextXAlignment.Left
+            mLbl.TextTruncate = Enum.TextTruncate.AtEnd
+            mLbl.ZIndex = 10001
+
+            TweenService:Create(toast, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                Position = UDim2.new(1, -16, 1, -18)
+            }):Play()
+
+            task.wait(duration)
+            if toast and toast.Parent then
+                local out = TweenService:Create(toast, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+                    Position = UDim2.new(1, 260, 1, -18)
+                })
+                out:Play()
+                out.Completed:Connect(function()
+                    if toast then toast:Destroy() end
+                end)
+            end
+        end)
+    end
 
     -- Helper: อัปเดตสี Accent ทั้ง UI
     function uitab:SetAccentColor(color)

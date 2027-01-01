@@ -272,6 +272,13 @@ end)
 PM:AddSeperatorR("Server Utilities")
 PM:AddButtonR("Server Hop", function() Hop() end)
 PM:AddButtonR("Rejoin Current Server", function() Rejoin() end)
+PM:AddButtonR("Reset Settings", function()
+    if Core.ResetSettings then Core.ResetSettings() end
+    HubUI:SetSize(600, 400)
+    HubUI:SetTransparency(0)
+    HubUI:SetMinimizeMode("Mini")
+    HubUI:Notify("Settings", "รีเซ็ตการตั้งค่ากลับเป็นค่าเริ่มต้นแล้ว", 2.5)
+end)
 
 -- ----------------------------------------------------------------
 -- TAB 6 (SECRET): BETA FUNCTION & UI CUSTOMIZATION
@@ -283,6 +290,7 @@ SC:AddSeperatorL("Beta Function")
 SC:AddToggleL("Auto Chest (Beta)", _G.SST.Auto_Chest, function(v)
     _G.SST.Auto_Chest = v
     SS()
+    if not v then StopTween() end
 end)
 
 SC:AddToggleL("Auto Random Fruit (Beta)", _G.SST.Auto_Random_Fruit, function(v)
@@ -304,37 +312,78 @@ local AccentColors = {
     ["Red"]    = Color3.fromRGB(255, 85, 85),
 }
 
-SC:AddDropdownR("Accent Color", {"Cyan", "Purple", "Green", "Gold", "Red"}, "Cyan", function(choice)
+local savedAccent = _G.SST.UI_Accent or "Cyan"
+local savedMinMode = _G.SST.UI_Minimize_Mode or "Mini"
+local uiWidth = _G.SST.UI_Width or 600
+local uiHeight = _G.SST.UI_Height or 400
+local savedTrans = _G.SST.UI_Transparency or 0
+
+-- โหลดค่าการปรับแต่ง UI ที่เคยบันทึกไว้
+if AccentColors[savedAccent] then HubUI:SetAccentColor(AccentColors[savedAccent]) end
+HubUI:SetMinimizeMode(savedMinMode)
+HubUI:SetSize(uiWidth, uiHeight)
+HubUI:SetTransparency(savedTrans)
+
+SC:AddDropdownR("Accent Color", {"Cyan", "Purple", "Green", "Gold", "Red"}, savedAccent, function(choice)
     if AccentColors[choice] then
+        _G.SST.UI_Accent = choice
+        SS()
         HubUI:SetAccentColor(AccentColors[choice])
+        HubUI:Notify("UI Theme", "เปลี่ยนสีเป็น " .. choice, 1.8)
     end
 end)
 
-SC:AddDropdownR("Minimize Mode", {"Mini", "Dynamic Island"}, "Mini", function(mode)
+SC:AddDropdownR("Minimize Mode", {"Mini", "Dynamic Island"}, savedMinMode, function(mode)
+    _G.SST.UI_Minimize_Mode = mode
+    SS()
     HubUI:SetMinimizeMode(mode)
+    HubUI:Notify("Minimize Mode", "ตั้งเป็นโหมด " .. mode, 1.8)
 end)
 
-local uiWidth, uiHeight = 600, 400
-SC:AddSliderR("UI Width", 420, 900, 600, function(v)
+SC:AddSliderR("UI Width", 420, 900, uiWidth, function(v)
     uiWidth = v
+    _G.SST.UI_Width = v
+    SS()
     HubUI:SetSize(uiWidth, uiHeight)
 end)
 
-SC:AddSliderR("UI Height", 280, 650, 400, function(v)
+SC:AddSliderR("UI Height", 280, 650, uiHeight, function(v)
     uiHeight = v
+    _G.SST.UI_Height = v
+    SS()
     HubUI:SetSize(uiWidth, uiHeight)
 end)
 
-SC:AddSliderR("Window Transparency (%)", 0, 50, 0, function(v)
+SC:AddSliderR("Window Transparency (%)", 0, 50, savedTrans, function(v)
+    _G.SST.UI_Transparency = v
+    SS()
     HubUI:SetTransparency(v)
 end)
 
 SC:AddButtonR("Reset UI Position", function()
     HubUI:ResetPosition()
+    HubUI:Notify("UI", "รีเซ็ตตำแหน่งหน้าต่างแล้ว", 1.8)
 end)
 
 SC:AddButtonR("Lock Secret Tab", function()
     HubUI:LockSecretTab()
+    HubUI:Notify("Secret Tab", "ล็อกแท็บลับเรียบร้อย", 1.8)
 end)
 
+-- อัปเดตสถานะบน Dynamic Island แบบสดๆ
+task.spawn(function()
+    while task.wait(1) do
+        pcall(function()
+            if _G.SST.Auto_Farm_Level then
+                HubUI:SetIslandStatus("Farming Lv." .. tostring(game:GetService("Players").LocalPlayer.Data.Level.Value))
+            elseif _G.SST.Auto_Chest then
+                HubUI:SetIslandStatus("Auto Chest...")
+            else
+                HubUI:SetIslandStatus("")
+            end
+        end)
+    end
+end)
+
+HubUI:Notify("IDekhere Hub", "โหลดสคริปต์สำเร็จ พร้อมใช้งาน!", 3)
 print("[IDekhere Hub] โหลดสคริปต์สำเร็จ 100% พร้อมใช้งาน!")
