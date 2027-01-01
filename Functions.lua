@@ -55,6 +55,10 @@ local defaultSettings = {
     Auto_Third_Sea              = false,
     Select_Materials            = "",
     Auto_Farm_Material          = false,
+    Select_Island               = "",
+    WayPoint                    = {0, 25, 0},
+    Auto_Chest_Island           = false,
+    Auto_Collect_Fruit          = false,
     Select_Boss                 = "",
     Auto_Farm_Boss              = false,
     Auto_Farm_All_Boss          = false,
@@ -1128,6 +1132,9 @@ function BringMobs(names, center)
     return count
 end
 
+-- สถิติการฟาร์ม (ใช้แสดงบน Dynamic Island)
+local FarmStats = { startTime = 0, kills = 0 }
+
 -- 7b. Auto Farm Material Loop (ใช้ข้อมูล Materials + ตีด้วย Fast Attack)
 local matPhase = "move"        -- move | fight
 local matTarget = nil
@@ -1143,6 +1150,7 @@ task.spawn(function()
                 matPhase, matTarget, matDeadAt, matSelected = "move", nil, 0, nil
                 return
             end
+            if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
 
             local char = LocalPlayer.Character
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -1184,6 +1192,10 @@ task.spawn(function()
             if matPhase == "fight" then
                 -- เป้าหมายตายแล้ว รอเกิดใหม่ที่จุดเดิมสักครู่ ถ้าไม่เกิดค่อยเดินกลับไปจุดเกิดมอน
                 if not matTarget or not matTarget.Parent or not matTarget:FindFirstChild("Humanoid") or matTarget.Humanoid.Health <= 0 then
+                    -- นับยอดมอนที่ตาย (นับครั้งเดียวต่อเป้าหมาย)
+                    if matTarget and matTarget:FindFirstChild("Humanoid") and matTarget.Humanoid.Health <= 0 and matDeadAt == 0 then
+                        FarmStats.kills = FarmStats.kills + 1
+                    end
                     matTarget = nil
                     if matDeadAt == 0 then matDeadAt = os.clock() end
                     if os.clock() - matDeadAt > 3 then
@@ -1258,6 +1270,7 @@ task.spawn(function()
     while task.wait(0.05) do
         if _G.SST.Auto_Farm_Level then
             pcall(function()
+                if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
                 local player = LocalPlayer
                 local char = player.Character
                 local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -1334,6 +1347,10 @@ task.spawn(function()
                             end
                         end
                     until not _G.SST.Auto_Farm_Level or not targetMob.Parent or not targetMob:FindFirstChild("Humanoid") or targetMob.Humanoid.Health <= 0 or not questGui.Visible
+                    -- นับยอดมอนที่ตาย
+                    if targetMob and targetMob:FindFirstChild("Humanoid") and targetMob.Humanoid.Health <= 0 then
+                        FarmStats.kills = FarmStats.kills + 1
+                    end
                 else
                     -- ถ้ามอนยังไม่เกิด ให้บินไปรอที่จุด Spawn
                     if PUK then
@@ -1554,11 +1571,234 @@ local function SnapFruit()
     if nearest then SnapTo(nearest.CFrame) end
 end
 
+-- ================================================================
+-- ISLAND TELEPORT (ข้อมูลเกาะจาก Redz Hub V2 — แยกตาม Sea)
+-- ================================================================
+local Islands = {
+    [1] = {
+        { "Starter Island (Pirate)", 889, 17, 1434 },
+        { "Starter Island (Marine)", -2728, 25, 2056 },
+        { "Middle Town", -688, 15, 1585 },
+        { "Jungle", -1614, 37, 146 },
+        { "Pirate Village", -1173, 45, 3837 },
+        { "Desert", 897, 6, 4389 },
+        { "Frozen Village", 1298, 87, -1344 },
+        { "Marine Fortress", -4810, 21, 4359 },
+        { "Skylands", -4814, 718, -2551 },
+        { "Upper Skylands", -4652, 873, -1754 },
+        { "Second Skyland (Top)", -7895, 5547, -380 },
+        { "Prison", 4870, 6, 736 },
+        { "Colosseum", -1535, 7, -3014 },
+        { "Magma Village", -5290, 9, 8349 },
+        { "Underwater City", 61164, 5, 1820 },
+        { "Fountain City", 5258, 39, 4052 },
+    },
+    [2] = {
+        { "Kingdom of Rose (Spawn)", -11, 29, 2771 },
+        { "Kingdom of Rose (Town)", -427, 73, 1835 },
+        { "Cafe", -382, 73, 290 },
+        { "Green Zone", -2258, 73, -2696 },
+        { "Graveyard", -5552, 194, -776 },
+        { "Snow Mountain", 752, 408, -5277 },
+        { "Hot and Cold", -5897, 18, -5096 },
+        { "Cursed Ship", 919, 125, 32869 },
+        { "Ice Castle", 5505, 40, -6178 },
+        { "Forgotten Island", -3050, 240, -10178 },
+        { "Dark Arena", 3494, 13, -3259 },
+        { "Flamingo Mansion", -317, 331, 597 },
+        { "Flamingo Room", 2285, 15, 905 },
+        { "Usopp Island", 4816, 8, 2863 },
+    },
+    [3] = {
+        { "Port Town", -334, 7, 5300 },
+        { "Hydra Island", 5756, 610, -282 },
+        { "Great Tree", 2681, 1682, -7190 },
+        { "Great Tree (Base)", 2180, 29, -6738 },
+        { "Castle on the Sea", -5073, 315, -3153 },
+        { "Floating Turtle (Mansion)", -12471, 374, -7551 },
+        { "Floating Turtle (Forest)", -12528, 332, -8658 },
+        { "Haunted Castle", -9517, 142, 5528 },
+        { "Peanut Island", -2062, 50, -10232 },
+        { "Ice Cream Island", -902, 79, -10988 },
+        { "Cake Island", -1897, 14, -11576 },
+        { "Candy Cane Island", -1038, 10, -14076 },
+        { "Chocolate Island", 150, 25, -12777 },
+        { "Tiki Outpost", -16224, 9, 439 },
+        { "Musketeer Pirate", 5241, 23, 129 },
+    },
+}
+
+local function GetWorldNum()
+    if World2 then return 2 elseif World3 then return 3 end
+    return 1
+end
+
+-- รายชื่อเกาะสำหรับ Dropdown: IslandList[1..3] = { ชื่อเกาะ, ... }
+local IslandList = { [1] = {}, [2] = {}, [3] = {} }
+for sea, list in pairs(Islands) do
+    for _, info in ipairs(list) do
+        table.insert(IslandList[sea], info[1])
+    end
+end
+
+local function FindIsland(name, sea)
+    sea = sea or GetWorldNum()
+    local list = Islands[sea]
+    if not list or not name or name == "" then return nil end
+    for _, info in ipairs(list) do
+        if info[1] == name then
+            return CFrame.new(info[2], info[3] + 5, info[4])
+        end
+    end
+    return nil
+end
+
+-- Teleport ไปเกาะที่เลือก (ใช้ Select_Island + Sea ปัจจุบัน)
+local function TeleportIsland(name, sea)
+    name = name or _G.SST.Select_Island
+    sea = sea or GetWorldNum()
+    local pos = FindIsland(name, sea)
+    if not pos then return false end
+    SnapTo(pos)
+    return true
+end
+
+-- บันทึกจุดที่ยืนอยู่ (Waypoint)
+local function SaveWaypoint()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return false end
+    local p = hrp.Position
+    _G.SST.WayPoint = { p.X, p.Y, p.Z }
+    SS()
+    return true
+end
+
+local function GoWaypoint()
+    local wp = _G.SST.WayPoint
+    if type(wp) == "table" and wp[1] and wp[2] and wp[3] then
+        SnapTo(CFrame.new(wp[1], wp[2] + 3, wp[3]))
+        return true
+    end
+    return false
+end
+
+-- Snap จุดเกิดมอนของเควสเลเวลปัจจุบัน
+local function SnapSpawnPoint()
+    QuestFunction()
+    if PUK then
+        SnapTo(PUK)
+        return true
+    end
+    return false
+end
+
+-- Snap จุดรับเควสของเลเวลปัจจุบัน
+local function SnapQuestPoint()
+    QuestFunction()
+    if CFrameQuest then
+        SnapTo(CFrameQuest)
+        return true
+    end
+    return false
+end
+
+-- กลับเรือ (ถ้าไม่เจอเรือ จะกลับจุดเกิดของ Sea ปัจจุบัน)
+local function ReturnToBoat()
+    local boatPart = nil
+    pcall(function()
+        for _, v in ipairs(workspace:GetChildren()) do
+            if v:IsA("Model") and type(v.Name) == "string"
+                and string.find(string.lower(v.Name), "boat", 1, true) and v.PrimaryPart then
+                boatPart = v.PrimaryPart
+                break
+            end
+        end
+    end)
+    if boatPart then
+        SnapTo(boatPart.CFrame + Vector3.new(0, 5, 0))
+        return true
+    end
+    local dock = {
+        [1] = "Starter Island (Pirate)",
+        [2] = "Kingdom of Rose (Spawn)",
+        [3] = "Port Town",
+    }
+    local sea = GetWorldNum()
+    local pos = FindIsland(dock[sea], sea)
+    if pos then
+        SnapTo(pos)
+        return true
+    end
+    return false
+end
+
+-- 12. Auto Chest on Island Loop (เก็บ Chest รอบเกาะที่เลือก)
+task.spawn(function()
+    while task.wait(0.2) do
+        if _G.SST.Auto_Chest_Island then
+            pcall(function()
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+                if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
+                local center = FindIsland(_G.SST.Select_Island)
+                if not center then return end
+                -- ถ้าอยู่ไกลจากเกาะ ให้ไปที่เกาะก่อน
+                if (hrp.Position - center.Position).Magnitude > 450 then
+                    Tween(center)
+                    return
+                end
+                local nearest, minDist = nil, math.huge
+                for _, obj in ipairs(workspace:GetDescendants()) do
+                    if (obj.Name == "Chest1" or obj.Name == "Chest2" or obj.Name == "Chest3") and obj:IsA("BasePart") then
+                        if (obj.Position - center.Position).Magnitude <= 450 then
+                            local pd = (obj.Position - hrp.Position).Magnitude
+                            if pd < minDist then minDist = pd; nearest = obj end
+                        end
+                    end
+                end
+                if nearest then
+                    Tween(nearest.CFrame + Vector3.new(0, 3, 0))
+                end
+            end)
+        end
+    end
+end)
+
+-- 13. Auto Collect Fruit Loop (หา Fruit ที่เกิดในโลกแล้ว Tween ไปเก็บ)
+task.spawn(function()
+    while task.wait(0.25) do
+        if _G.SST.Auto_Collect_Fruit then
+            pcall(function()
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+                if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
+                local target, minDist = nil, math.huge
+                for _, obj in ipairs(workspace:GetDescendants()) do
+                    if obj:IsA("Tool") and (string.find(obj.Name, "Fruit") or obj:GetAttribute("IsFruit")) then
+                        local ok, d = pcall(function()
+                            return (obj.Position - hrp.Position).Magnitude
+                        end)
+                        if ok and d and d < minDist then minDist = d; target = obj end
+                    end
+                end
+                if target then
+                    Tween(target.CFrame + Vector3.new(0, 2, 0))
+                end
+            end)
+        end
+    end
+end)
+
 return {
     -- World Flags
     World1          = World1,
     World2          = World2,
     World3          = World3,
+    FarmStats       = FarmStats,
+    IslandList      = IslandList,
 
     -- Settings & Save/Load
     Settings        = _G.SST,
@@ -1596,4 +1836,12 @@ return {
     SnapSword       = SnapSword,
     SnapChest       = SnapChest,
     SnapFruit       = SnapFruit,
+
+    -- Island / Teleport actions
+    TeleportIsland  = TeleportIsland,
+    SaveWaypoint    = SaveWaypoint,
+    GoWaypoint      = GoWaypoint,
+    SnapSpawnPoint  = SnapSpawnPoint,
+    SnapQuestPoint  = SnapQuestPoint,
+    ReturnToBoat    = ReturnToBoat,
 }

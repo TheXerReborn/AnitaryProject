@@ -39,6 +39,7 @@ local HubUI = Update:AddWindow("IDekhere Hub", "", Enum.KeyCode.RightControl)
 local MS = HubUI:AddTab("Main - Setting", "")
 local IE = HubUI:AddTab("Item - Event", "")
 local RS = HubUI:AddTab("Race - Sea", "")
+local TR = HubUI:AddTab("Teleport", "")
 local FS = HubUI:AddTab("Fruit - Shop", "")
 local PM = HubUI:AddTab("Player - Misc", "")
 
@@ -227,6 +228,80 @@ RS:AddToggleL("Auto Activate Race V4", _G.SST.Auto_Activate_RaceV4_Ability, func
 end)
 
 -- ----------------------------------------------------------------
+-- TAB 3.5: TELEPORT (ISLAND / WAYPOINT / FARM)
+-- ----------------------------------------------------------------
+local currentSea = World2 and 2 or (World3 and 3 or 1)
+local IslandList = Core.IslandList[currentSea] or {}
+
+TR:AddSeperatorL("Island Teleport")
+TR:AddDropdownL("Select Island", IslandList, _G.SST.Select_Island, function(v)
+    _G.SST.Select_Island = v
+    SS()
+end)
+
+TR:AddButtonL("Teleport to Island", function()
+    if Core.TeleportIsland() then
+        HubUI:Notify("Teleport", "ไปที่ " .. tostring(_G.SST.Select_Island), 1.8)
+    else
+        HubUI:Notify("Teleport", "กรุณาเลือกเกาะก่อน (Select Island)", 2.5)
+    end
+end)
+
+TR:AddButtonL("Return to Boat / Dock", function()
+    if Core.ReturnToBoat() then
+        HubUI:Notify("Teleport", "กลับเรือ / จุดเกิดแล้ว", 1.8)
+    else
+        HubUI:Notify("Teleport", "ไม่พบเรือและจุดเกิด", 2.5)
+    end
+end)
+
+TR:AddSeperatorL("Waypoint")
+TR:AddButtonL("Save Waypoint (จุดที่ยืน)", function()
+    if Core.SaveWaypoint() then
+        HubUI:Notify("Waypoint", "บันทึกจุดนี้แล้ว", 1.8)
+    end
+end)
+
+TR:AddButtonL("Go to Waypoint", function()
+    if not Core.GoWaypoint() then
+        HubUI:Notify("Waypoint", "ยังไม่มีจุดที่บันทึกไว้", 2.5)
+    end
+end)
+
+TR:AddSeperatorL("Quest (ตามเลเวล)")
+TR:AddButtonL("Snap จุดเกิดมอน", function()
+    if Core.SnapSpawnPoint() then
+        HubUI:Notify("Quest", "ไปจุดเกิดมอนของเควสนี้แล้ว", 1.8)
+    end
+end)
+
+TR:AddButtonL("Snap จุดรับเควส", function()
+    if Core.SnapQuestPoint() then
+        HubUI:Notify("Quest", "ไปจุดรับเควสแล้ว", 1.8)
+    end
+end)
+
+TR:AddSeperatorR("Island Farm")
+TR:AddToggleR("Auto Chest on Island", _G.SST.Auto_Chest_Island, function(v)
+    _G.SST.Auto_Chest_Island = v
+    SS()
+    if not v then StopTween() end
+    if v then
+        if not _G.SST.Select_Island or _G.SST.Select_Island == "" then
+            HubUI:Notify("Auto Chest on Island", "กรุณาเลือกเกาะก่อน (Select Island)", 3)
+        else
+            Core.TeleportIsland()
+        end
+    end
+end)
+
+TR:AddToggleR("Auto Collect Fruit", _G.SST.Auto_Collect_Fruit, function(v)
+    _G.SST.Auto_Collect_Fruit = v
+    SS()
+    if not v then StopTween() end
+end)
+
+-- ----------------------------------------------------------------
 -- TAB 4: FRUIT & SHOP
 -- ----------------------------------------------------------------
 FS:AddSeperatorL("Devil Fruit Actions")
@@ -404,15 +479,34 @@ SC:AddButtonR("Lock Secret Tab", function()
     HubUI:Notify("Secret Tab", "ล็อกแท็บลับเรียบร้อย", 1.8)
 end)
 
--- อัปเดตสถานะบน Dynamic Island แบบสดๆ
+-- อัปเดตสถานะบน Dynamic Island แบบสดๆ (โชว์งานที่ทำ + เวลาฟาร์ม + จำนวนมอนที่ตาย)
+local function FormatFarmTime(sec)
+    sec = math.floor(sec or 0)
+    return string.format("%02d:%02d", math.floor(sec / 60), sec % 60)
+end
+
 task.spawn(function()
     while task.wait(1) do
         pcall(function()
+            local Stats = Core.FarmStats or { startTime = 0, kills = 0 }
+            local active = nil
             if _G.SST.Auto_Farm_Level then
-                HubUI:SetIslandStatus("Farming Lv." .. tostring(game:GetService("Players").LocalPlayer.Data.Level.Value))
+                active = "Farm Lv " .. tostring(game:GetService("Players").LocalPlayer.Data.Level.Value)
+            elseif _G.SST.Auto_Farm_Material then
+                active = "Farm Mat"
+            elseif _G.SST.Auto_Chest_Island then
+                active = "Chest Island"
             elseif _G.SST.Auto_Chest then
-                HubUI:SetIslandStatus("Auto Chest...")
+                active = "Auto Chest"
+            elseif _G.SST.Auto_Collect_Fruit then
+                active = "Collect Fruit"
+            end
+            if active then
+                if Stats.startTime == 0 then Stats.startTime = os.clock() end
+                HubUI:SetIslandStatus(active .. " • " .. FormatFarmTime(os.clock() - Stats.startTime) .. " • " .. tostring(Stats.kills) .. " K")
             else
+                Stats.startTime = 0
+                Stats.kills = 0
                 HubUI:SetIslandStatus("")
             end
         end)

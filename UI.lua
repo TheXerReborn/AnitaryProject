@@ -159,6 +159,8 @@ function Update:AddWindow(hubName, logo, keybind)
         local restoreBtn = IDekhere_Hub:FindFirstChild("RestoreButton")
         local mainCorner = Main:FindFirstChildOfClass("UICorner")
         local pageCont = Main:FindFirstChild("PageContainer")
+        local miniMenu = IDekhere_Hub:FindFirstChild("MiniQuickMenu")
+        if miniMenu then miniMenu:Destroy() end
         if isMinimized and restoreBtn then
             if minimizeMode == "Dynamic Island" then
                 restoreBtn:Destroy()
@@ -344,7 +346,11 @@ function Update:AddWindow(hubName, logo, keybind)
                     makeQuickBtn("Stop", Color3.fromRGB(185, 50, 50), function()
                         if _G.SST then
                             _G.SST.Auto_Farm_Level = false
+                            _G.SST.Auto_Farm_Material = false
                             _G.SST.Auto_Chest = false
+                            _G.SST.Auto_Chest_Island = false
+                            _G.SST.Auto_Collect_Fruit = false
+                            _G.SST.Auto_Attack = false
                             if _G.SST_Save then pcall(_G.SST_Save) end
                         end
                         if _G.SST_StopTween then pcall(_G.SST_StopTween) end
@@ -425,7 +431,81 @@ function Update:AddWindow(hubName, logo, keybind)
                     s.Color = Color3.fromRGB(255, 204, 0)
                     s.Thickness = 1.5
 
-                    restoreBtn.MouseButton1Click:Connect(toggleRestore)
+                    -- คลิก = เปิดหน้าต่าง, กดค้าง 0.5 วิ = เปิดเมนูลัด (Mini Quick Menu)
+                    local function toggleMiniSetting(key)
+                        if _G.SST then
+                            _G.SST[key] = not _G.SST[key]
+                            if _G.SST_Save then pcall(_G.SST_Save) end
+                        end
+                    end
+
+                    local function openMiniQuickMenu()
+                        local old = IDekhere_Hub:FindFirstChild("MiniQuickMenu")
+                        if old then old:Destroy() end
+                        local menu = Instance.new("Frame", IDekhere_Hub)
+                        menu.Name = "MiniQuickMenu"
+                        menu.Size = UDim2.new(0, 64, 0, 104)
+                        menu.Position = UDim2.new(0, restoreBtn.Position.X.Offset + 52, 0, restoreBtn.Position.Y.Offset)
+                        menu.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+                        menu.ZIndex = 9998
+                        Instance.new("UICorner", menu).CornerRadius = UDim.new(0, 8)
+                        local st = Instance.new("UIStroke", menu)
+                        st.Color = Color3.fromRGB(255, 204, 0)
+                        st.Thickness = 1
+                        local list = Instance.new("UIListLayout", menu)
+                        list.Padding = UDim.new(0, 4)
+                        list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+                        list.VerticalAlignment = Enum.VerticalAlignment.Center
+
+                        local function addBtn(text, color, fn)
+                            local b = Instance.new("TextButton", menu)
+                            b.Size = UDim2.new(1, -8, 0, 26)
+                            b.BackgroundColor3 = color
+                            b.Text = text
+                            b.Font = Enum.Font.GothamBold
+                            b.TextColor3 = Color3.fromRGB(255, 255, 255)
+                            b.TextSize = 10
+                            b.ZIndex = 9999
+                            Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+                            b.MouseButton1Click:Connect(function()
+                                fn()
+                                if menu and menu.Parent then menu:Destroy() end
+                            end)
+                        end
+
+                        addBtn("Farm", Color3.fromRGB(0, 145, 90), function()
+                            toggleMiniSetting("Auto_Farm_Level")
+                        end)
+                        addBtn("Atk", Color3.fromRGB(0, 110, 170), function()
+                            toggleMiniSetting("Auto_Attack")
+                        end)
+                        addBtn("Stop", Color3.fromRGB(185, 50, 50), function()
+                            if _G.SST then
+                                _G.SST.Auto_Farm_Level = false
+                                _G.SST.Auto_Farm_Material = false
+                                _G.SST.Auto_Chest = false
+                                _G.SST.Auto_Chest_Island = false
+                                _G.SST.Auto_Collect_Fruit = false
+                                _G.SST.Auto_Attack = false
+                                if _G.SST_Save then pcall(_G.SST_Save) end
+                            end
+                            if _G.SST_StopTween then pcall(_G.SST_StopTween) end
+                        end)
+                    end
+
+                    local pressAt = 0
+                    restoreBtn.MouseButton1Down:Connect(function()
+                        pressAt = os.clock()
+                    end)
+                    restoreBtn.MouseButton1Up:Connect(function()
+                        local held = pressAt > 0 and (os.clock() - pressAt) or 0
+                        pressAt = 0
+                        if held >= 0.5 then
+                            openMiniQuickMenu()
+                        else
+                            toggleRestore()
+                        end
+                    end)
                 end)
             end
         end
