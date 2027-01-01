@@ -30,6 +30,7 @@ local SwordList     = Core.SwordList
 local SpinFruit     = Core.SpinFruit
 local SetWalkSpeed  = Core.SetWalkSpeed
 local SetJumpPower  = Core.SetJumpPower
+_G.FarmStats = Core.FarmStats
 
 -- ================================================================
 -- BUILD INTERFACE
@@ -259,12 +260,19 @@ TR:AddDropdownL("Select Island", IslandList, _G.SST.Select_Island, function(v)
     SS()
 end)
 
-TR:AddButtonL("Teleport to Island", function()
+-- เก็บฟังก์ชันไว้ให้ปุ่ม Island บน Dynamic Island เรียกใช้
+_G.HubTeleportIsland = function()
     if Core.TeleportIsland() then
         HubUI:Notify("Teleport", "ไปที่ " .. tostring(_G.SST.Select_Island), 1.8)
+        return true
     else
         HubUI:Notify("Teleport", "กรุณาเลือกเกาะก่อน (Select Island)", 2.5)
+        return false
     end
+end
+
+TR:AddButtonL("Teleport to Island", function()
+    _G.HubTeleportIsland()
 end)
 
 TR:AddButtonL("Return to Boat / Dock", function()

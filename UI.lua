@@ -154,6 +154,10 @@ function Update:AddWindow(hubName, logo, keybind)
     local minimizeMode = "Mini"
     local accentColor = Color3.fromRGB(0, 255, 255)
     local islandStatus = ""
+    local islandView = 1
+    local islandFps = 0
+    local islandPing = 0
+    local islandApi = {}
 
     local function toggleRestore()
         local restoreBtn = IDekhere_Hub:FindFirstChild("RestoreButton")
@@ -313,13 +317,14 @@ function Update:AddWindow(hubName, logo, keybind)
 
                     local qLayout = Instance.new("UIListLayout", qPanel)
                     qLayout.FillDirection = Enum.FillDirection.Horizontal
-                    qLayout.Padding = UDim.new(0, 6)
+                    qLayout.Padding = UDim.new(0, 4)
                     qLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
-                    local function makeQuickBtn(text, color, onClick)
+                    local quickBtns = {}
+                    local function makeQuickBtn(text, color, onClick, key)
                         local qb = Instance.new("TextButton", qPanel)
-                        qb.Size = UDim2.new(0, 60, 0, 28)
-                        qb.BackgroundColor3 = color
+                        qb.Size = UDim2.new(0, 46, 0, 28)
+                        qb.BackgroundColor3 = key and color:Lerp(Color3.new(0, 0, 0), 0.55) or color
                         qb.Text = text
                         qb.Font = Enum.Font.GothamBold
                         qb.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -327,6 +332,9 @@ function Update:AddWindow(hubName, logo, keybind)
                         qb.ZIndex = 10001
                         Instance.new("UICorner", qb).CornerRadius = UDim.new(0, 8)
                         qb.MouseButton1Click:Connect(onClick)
+                        if key then
+                            table.insert(quickBtns, { btn = qb, color = color, key = key })
+                        end
                         return qb
                     end
 
@@ -336,13 +344,32 @@ function Update:AddWindow(hubName, logo, keybind)
                             _G.SST.Auto_Farm_Level = not _G.SST.Auto_Farm_Level
                             if _G.SST_Save then pcall(_G.SST_Save) end
                         end
+                    end, "Auto_Farm_Level")
+                    makeQuickBtn("Atk", Color3.fromRGB(0, 110, 170), function()
+                        if _G.SST then
+                            _G.SST.Auto_Attack = not _G.SST.Auto_Attack
+                            if _G.SST_Save then pcall(_G.SST_Save) end
+                        end
+                    end, "Auto_Attack")
+                    makeQuickBtn("Bring", Color3.fromRGB(110, 75, 190), function()
+                        if _G.SST then
+                            _G.SST.Bring_Mob = not _G.SST.Bring_Mob
+                            if _G.SST_Save then pcall(_G.SST_Save) end
+                        end
+                    end, "Bring_Mob")
+                    makeQuickBtn("Island", Color3.fromRGB(0, 130, 140), function()
+                        if _G.HubTeleportIsland then
+                            _G.HubTeleportIsland()
+                        else
+                            pcall(function() HubUI:Notify("Teleport", "กรุณาเลือกเกาะก่อน (Select Island)", 2.5) end)
+                        end
                     end)
                     makeQuickBtn("Chest", Color3.fromRGB(185, 130, 0), function()
                         if _G.SST then
                             _G.SST.Auto_Chest = not _G.SST.Auto_Chest
                             if _G.SST_Save then pcall(_G.SST_Save) end
                         end
-                    end)
+                    end, "Auto_Chest")
                     makeQuickBtn("Stop", Color3.fromRGB(185, 50, 50), function()
                         if _G.SST then
                             _G.SST.Auto_Farm_Level = false
@@ -356,12 +383,49 @@ function Update:AddWindow(hubName, logo, keybind)
                         if _G.SST_StopTween then pcall(_G.SST_StopTween) end
                     end)
 
-                    -- Pulse animation on StatusDot
+                    -- สถานะสีขอบ: เขียว=กำลังฟาร์ม, ส้ม=รอเกิดมอน, แดง=หยุด
+                    local function farmStateColor()
+                        local st = _G.SST
+                        local active = st and (st.Auto_Farm_Level or st.Auto_Farm_Material or st.Auto_Chest or st.Auto_Chest_Island or st.Auto_Collect_Fruit or st.Auto_Attack)
+                        if not active then return Color3.fromRGB(235, 80, 80), 0.35 end
+                        if _G.HubFarmState == "wait" then return Color3.fromRGB(255, 165, 0), 0.1 end
+                        return Color3.fromRGB(52, 199, 89), 0
+                    end
+
+                    -- มุมมอง 3 แบบ: 1=สถานะฟาร์ม  2=เลเวล+เควส  3=FPS+ปิง
+                    local function refreshIsland()
+                        if not pill or not pill.Parent then return end
+                        if islandView == 2 then
+                            local lv = 0
+                            pcall(function() lv = game:GetService("Players").LocalPlayer.Data.Level.Value end)
+                            local q = _G.CurrentQuest
+                            local qText = (q and q.Mon) and (tostring(q.Mon) .. " (Q" .. tostring(q.Level or "") .. ")") or "Quest --"
+                            pLbl.Text = "Lv " .. tostring(lv) .. " • " .. qText
+                            pLbl.Size = UDim2.new(0.86, -29, 1, 0)
+                            statsLbl.Visible = false
+                        elseif islandView == 3 then
+                            pLbl.Text = tostring(islandFps) .. " FPS • " .. tostring(islandPing) .. " ms"
+                            pLbl.Size = UDim2.new(0.86, -29, 1, 0)
+                            statsLbl.Visible = false
+                        else
+                            pLbl.Text = (islandStatus ~= "" and islandStatus or hubName)
+                            pLbl.Size = UDim2.new(0.58, -29, 1, 0)
+                            statsLbl.Visible = true
+                        end
+                    end
+                    islandApi.refresh = refreshIsland
+
+                    -- Pulse animation on StatusDot + ขอบเปลี่ยนสีตามสถานะ + สีปุ่มลัด
                     task.spawn(function()
                         while pill and pill.Parent do
-                            local isActive = _G.SST and (_G.SST.Auto_Farm_Level or _G.SST.Auto_Chest)
-                            local targetColor = isActive and Color3.fromRGB(52, 199, 89) or accentColor
-                            dot.BackgroundColor3 = targetColor
+                            local stateColor, strokeAlpha = farmStateColor()
+                            dot.BackgroundColor3 = stateColor
+                            s.Color = stateColor
+                            s.Transparency = strokeAlpha
+                            for _, q in ipairs(quickBtns) do
+                                local on = _G.SST and _G.SST[q.key]
+                                q.btn.BackgroundColor3 = on and q.color or q.color:Lerp(Color3.new(0, 0, 0), 0.55)
+                            end
                             TweenService:Create(dot, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
                                 BackgroundTransparency = 0.65
                             }):Play()
@@ -374,7 +438,7 @@ function Update:AddWindow(hubName, logo, keybind)
                         end
                     end)
 
-                    -- Live FPS & Ping updater
+                    -- Live FPS & Ping updater + อัปเดตข้อความตามมุมมอง
                     task.spawn(function()
                         local frames = 0
                         local conn = game:GetService("RunService").RenderStepped:Connect(function()
@@ -382,13 +446,16 @@ function Update:AddWindow(hubName, logo, keybind)
                         end)
                         while pill and pill.Parent do
                             frames = 0
-                            task.wait(1)
+                            task.wait(0.5)
                             if not pill or not pill.Parent then break end
-                            local ping = 0
+                            islandFps = math.floor(frames / 0.5)
                             pcall(function()
-                                ping = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
+                                islandPing = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
                             end)
-                            statsLbl.Text = tostring(frames) .. "FPS " .. tostring(ping) .. "ms"
+                            if islandView == 1 then
+                                statsLbl.Text = tostring(islandFps) .. "FPS " .. tostring(islandPing) .. "ms"
+                            end
+                            refreshIsland()
                         end
                         if conn then conn:Disconnect() end
                     end)
@@ -398,15 +465,19 @@ function Update:AddWindow(hubName, logo, keybind)
                         expandBtn.Text = expanded and "▴" or "▾"
                         qPanel.Visible = expanded
                         TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-                            Size = expanded and UDim2.new(0, 290, 0, 82) or UDim2.new(0, 290, 0, 34)
+                            Size = expanded and UDim2.new(0, 390, 0, 82) or UDim2.new(0, 390, 0, 34)
                         }):Play()
                     end)
 
                     TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                        Size = UDim2.new(0, 290, 0, 34)
+                        Size = UDim2.new(0, 390, 0, 34)
                     }):Play()
 
-                    header.MouseButton1Click:Connect(toggleRestore)
+                    -- แตะที่ Island = สลับมุมมอง 3 แบบ
+                    header.MouseButton1Click:Connect(function()
+                        islandView = islandView % 3 + 1
+                        refreshIsland()
+                    end)
                 end)
             else
                 local shrinkTween = TweenService:Create(Main, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
@@ -434,7 +505,9 @@ function Update:AddWindow(hubName, logo, keybind)
                     -- ลูกเล่น Mini: ป๊อปตอนชี้, ยุบตอนกด, โยกเบา ๆ, ขอบเรืองแสงตามสถานะ, ป้ายตัวเลขฟีเจอร์ที่เปิด
                     local baseSize = 45
                     local hovered = false
+                    local docked = false
                     local function scaleMini(px)
+                        if docked then return end
                         TweenService:Create(restoreBtn, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
                             Size = UDim2.new(0, px, 0, px)
                         }):Play()
@@ -447,6 +520,94 @@ function Update:AddWindow(hubName, logo, keybind)
                         hovered = false
                         scaleMini(baseSize)
                     end)
+
+                    -- ลากชิดขอบจอ = ปุ่มหดครึ่ง, แตะ = เด้งกลับ
+                    local function setDocked(v)
+                        if docked == v then return end
+                        docked = v
+                        if v then
+                            TweenService:Create(restoreBtn, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                                Size = UDim2.new(0, 26, 0, 26),
+                                BackgroundTransparency = 0.3
+                            }):Play()
+                        else
+                            TweenService:Create(restoreBtn, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                                Size = UDim2.new(0, 45, 0, 45),
+                                BackgroundTransparency = 0
+                            }):Play()
+                        end
+                    end
+                    task.spawn(function()
+                        local lastPos = restoreBtn.Position
+                        local stable = 0
+                        while restoreBtn and restoreBtn.Parent do
+                            task.wait(0.15)
+                            if restoreBtn.Position == lastPos then
+                                stable = stable + 0.15
+                            else
+                                lastPos = restoreBtn.Position
+                                stable = 0
+                            end
+                            if stable >= 0.3 then
+                                local cam = workspace.CurrentCamera
+                                local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+                                local ap = restoreBtn.AbsolutePosition
+                                local sz = restoreBtn.AbsoluteSize
+                                local nearEdge = (ap.X <= 2) or (ap.Y <= 2) or (ap.X + sz.X >= vp.X - 2) or (ap.Y + sz.Y >= vp.Y - 2)
+                                setDocked(nearEdge)
+                            end
+                        end
+                    end)
+
+                    -- Bubble สั้น ๆ ตอนแตะ: โชว์เลเวล + ยอดมอนที่ตาย
+                    local function showMiniBubble()
+                        local oldBub = IDekhere_Hub:FindFirstChild("MiniBubble")
+                        if oldBub then oldBub:Destroy() end
+                        local lv = 0
+                        pcall(function() lv = game:GetService("Players").LocalPlayer.Data.Level.Value end)
+                        local st = _G.SST
+                        local active = st and (st.Auto_Farm_Level or st.Auto_Farm_Material or st.Auto_Chest or st.Auto_Chest_Island or st.Auto_Collect_Fruit)
+                        local kills, t = 0, 0
+                        if _G.FarmStats then
+                            kills = _G.FarmStats.kills or 0
+                            if _G.FarmStats.startTime and _G.FarmStats.startTime > 0 then
+                                t = math.max(0, os.clock() - _G.FarmStats.startTime)
+                            end
+                        end
+                        local text
+                        if active then
+                            text = string.format("Farm Lv %d • %d K • %02d:%02d", lv, kills, math.floor(t / 60), math.floor(t % 60))
+                        else
+                            text = "Lv " .. tostring(lv) .. " • พร้อมฟาร์ม"
+                        end
+                        local bub = Instance.new("TextLabel", IDekhere_Hub)
+                        bub.Name = "MiniBubble"
+                        bub.AutomaticSize = Enum.AutomaticSize.X
+                        bub.Size = UDim2.new(0, 0, 0, 24)
+                        bub.Position = UDim2.new(0, restoreBtn.AbsolutePosition.X + 50, 0, restoreBtn.AbsolutePosition.Y + 10)
+                        bub.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+                        bub.Text = "  " .. text .. "  "
+                        bub.Font = Enum.Font.Code
+                        bub.TextColor3 = Color3.fromRGB(240, 240, 240)
+                        bub.TextSize = 11
+                        bub.ZIndex = 10002
+                        Instance.new("UICorner", bub).CornerRadius = UDim.new(0, 8)
+                        local bs = Instance.new("UIStroke", bub)
+                        bs.Color = Color3.fromRGB(255, 204, 0)
+                        bs.Thickness = 1
+                        task.delay(1.6, function()
+                            if bub and bub.Parent then
+                                local out = TweenService:Create(bub, TweenInfo.new(0.25), {
+                                    BackgroundTransparency = 1,
+                                    TextTransparency = 1
+                                })
+                                out:Play()
+                                out.Completed:Connect(function()
+                                    if bub then bub:Destroy() end
+                                end)
+                            end
+                        end)
+                    end
 
                     -- ป้ายตัวเลขฟีเจอร์ที่กำลังทำงาน
                     local badge = Instance.new("TextLabel", restoreBtn)
@@ -511,7 +672,7 @@ function Update:AddWindow(hubName, logo, keybind)
                         if old then old:Destroy() end
                         local menu = Instance.new("Frame", IDekhere_Hub)
                         menu.Name = "MiniQuickMenu"
-                        menu.Size = UDim2.new(0, 64, 0, 104)
+                        menu.Size = UDim2.new(0, 64, 0, 168)
                         menu.Position = UDim2.new(0, restoreBtn.Position.X.Offset + 52, 0, restoreBtn.Position.Y.Offset)
                         menu.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
                         menu.ZIndex = 9998
@@ -546,6 +707,12 @@ function Update:AddWindow(hubName, logo, keybind)
                         addBtn("Atk", Color3.fromRGB(0, 110, 170), function()
                             toggleMiniSetting("Auto_Attack")
                         end)
+                        addBtn("Bring", Color3.fromRGB(110, 75, 190), function()
+                            toggleMiniSetting("Bring_Mob")
+                        end)
+                        addBtn("Island", Color3.fromRGB(0, 130, 140), function()
+                            if _G.HubTeleportIsland then _G.HubTeleportIsland() end
+                        end)
                         addBtn("Stop", Color3.fromRGB(185, 50, 50), function()
                             if _G.SST then
                                 _G.SST.Auto_Farm_Level = false
@@ -568,7 +735,6 @@ function Update:AddWindow(hubName, logo, keybind)
                     restoreBtn.MouseButton1Up:Connect(function()
                         local held = pressAt > 0 and (os.clock() - pressAt) or 0
                         pressAt = 0
-                        scaleMini(hovered and 50 or baseSize)
                         if held >= 0.5 then
                             -- โยกแรงขึ้นตอนเปิดเมนูลัด
                             TweenService:Create(restoreBtn, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
@@ -582,7 +748,13 @@ function Update:AddWindow(hubName, logo, keybind)
                                 end
                             end)
                             openMiniQuickMenu()
+                        elseif docked then
+                            -- ปุ่มหดอยู่ที่ขอบจอ แตะครั้งแรก = เด้งกลับ
+                            setDocked(false)
+                            showMiniBubble()
                         else
+                            scaleMini(hovered and 50 or baseSize)
+                            showMiniBubble()
                             toggleRestore()
                         end
                     end)
@@ -670,13 +842,7 @@ function Update:AddWindow(hubName, logo, keybind)
     -- Helper: อัปเดตข้อความสถานะบน Dynamic Island
     function uitab:SetIslandStatus(text)
         islandStatus = tostring(text or "")
-        local pill = IDekhere_Hub:FindFirstChild("RestoreButton")
-        if pill then
-            local lbl = pill:FindFirstChild("StatusLabel", true)
-            if lbl and lbl:IsA("TextLabel") then
-                lbl.Text = (islandStatus ~= "" and islandStatus or hubName)
-            end
-        end
+        if islandApi.refresh then islandApi.refresh() end
     end
 
     -- Helper: Toast Notification สไตล์ macOS (เด้งบน Dynamic Island ถ้าย่ออยู่)
@@ -694,7 +860,7 @@ function Update:AddWindow(hubName, logo, keybind)
                 }):Play()
                 task.wait(duration)
                 if pill and pill.Parent and lbl and lbl.Parent then
-                    lbl.Text = (islandStatus ~= "" and islandStatus or oldText)
+                    if islandApi.refresh then islandApi.refresh() else lbl.Text = (islandStatus ~= "" and islandStatus or oldText) end
                     TweenService:Create(pill, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
                         Size = UDim2.new(0, 290, 0, 34)
                     }):Play()

@@ -852,6 +852,8 @@ function QuestFunction()
             CFrameQuest = CFrame.new(-16665, 104, 1579)
         end
     end
+    -- เก็บข้อมูลเควสไว้ให้ UI (Dynamic Island โหมดเลเวล+เควส) อ่านได้
+    _G.CurrentQuest = { Mon = Mon, Level = LevelQuest, Name = NameQuest }
 end
 
 
@@ -1209,6 +1211,7 @@ task.spawn(function()
             if matPhase == "fight" then
                 -- เป้าหมายตายแล้ว รอเกิดใหม่ที่จุดเดิมสักครู่ ถ้าไม่เกิดค่อยเดินกลับไปจุดเกิดมอน
                 if not matTarget or not matTarget.Parent or not matTarget:FindFirstChild("Humanoid") or matTarget.Humanoid.Health <= 0 then
+                    _G.HubFarmState = "wait"
                     -- นับยอดมอนที่ตาย (นับครั้งเดียวต่อเป้าหมาย)
                     if matTarget and matTarget:FindFirstChild("Humanoid") and matTarget.Humanoid.Health <= 0 and matDeadAt == 0 then
                         FarmStats.kills = FarmStats.kills + 1
@@ -1267,6 +1270,7 @@ task.spawn(function()
                     matTarget = found
                     PosMon = found.HumanoidRootPart.CFrame
                     matPhase = "fight"
+                    _G.HubFarmState = "farm"
                     matDeadAt = 0
                 else
                     PosMon = nil
@@ -1323,6 +1327,7 @@ task.spawn(function()
                 end
 
                 if targetMob then
+                    _G.HubFarmState = "farm"
                     PosMon = targetMob.HumanoidRootPart.CFrame
                     -- ตีมอนในเควสโดยตรง (Auto Farm Level ไม่ได้เรียก Click เอง)
                     if _G.SST.Auto_Attack or _G.SST.Add_Attack_Manual then
@@ -1360,6 +1365,7 @@ task.spawn(function()
                         FarmStats.kills = FarmStats.kills + 1
                     end
                 else
+                    _G.HubFarmState = "wait"
                     -- ถ้ามอนยังไม่เกิด ให้บินไปรอที่จุด Spawn
                     if PUK then
                         Tween(PUK)
