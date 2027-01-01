@@ -1068,7 +1068,7 @@ end)
 
 -- 7. Mob Bringer (Bring Mob)
 -- ใช้ได้ทุกโหมดฟาร์ม: ส่งรายชื่อมอน (names) และจุดปลายทาง (center) เข้ามา
--- ระยะดึงใช้ค่าจาก "Distance for TP" ใน Auto Farm โดยตรง
+-- ระยะดึงใช้ค่าจากสไลเดอร์ "Bring Distance" (0-500)
 function BringMobs(names, center)
     if not _G.SST.Bring_Mob then return 0 end
     local char = LocalPlayer.Character
@@ -1090,7 +1090,8 @@ function BringMobs(names, center)
         end
     end)
 
-    local limit = _G.SST.Distance_For_Tp or 150
+    local limit = _G.SST.Select_Bring_Distance or 250
+    if limit <= 0 then return 0 end
     local count = 0
     for _, v in ipairs(enemies:GetChildren()) do
         local hum = v:FindFirstChildOfClass("Humanoid")

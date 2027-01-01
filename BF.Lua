@@ -123,7 +123,12 @@ MS:AddToggleR("Auto Attack", _G.SST.Auto_Attack, function(vu)
 end)
 
 MS:AddSeperatorR("Mob Bringer")
-MS:AddToggleR("Bring Mob (ใช้ระยะ Distance for TP)", _G.SST.Bring_Mob, function(vu)
+MS:AddSliderR("Bring Distance", 0, 500, _G.SST.Select_Bring_Distance, function(vu)
+    _G.SST.Select_Bring_Distance = vu
+    SS()
+end)
+
+MS:AddToggleR("Bring Mob", _G.SST.Bring_Mob, function(vu)
     _G.SST.Bring_Mob = vu
     SS()
 end)
