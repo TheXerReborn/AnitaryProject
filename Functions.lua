@@ -881,20 +881,38 @@ task.spawn(function()
     while task.wait(0.1) do
         pcall(function()
             if _G.SST.Bring_Mob and PosMon and NameMon then
+                if sethiddenproperty then
+                    sethiddenproperty(LocalPlayer, "SimulationRadius", math.huge)
+                end
                 local char = LocalPlayer.Character
                 local hrp = char and char:FindFirstChild("HumanoidRootPart")
                 local enemies = workspace:FindFirstChild("Enemies")
                 if hrp and enemies then
                     local count = 0
                     for _, v in pairs(enemies:GetChildren()) do
-                        if v.Name == NameMon and v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart") and v.Humanoid.Health > 0 then
-                            local dist = (v.HumanoidRootPart.Position - hrp.Position).Magnitude
+                        if (v.Name == NameMon or string.find(v.Name, NameMon)) and v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart") and v.Humanoid.Health > 0 then
+                            local mobHrp = v.HumanoidRootPart
+                            local mobHum = v.Humanoid
+                            local dist = (mobHrp.Position - PosMon.Position).Magnitude
                             if dist <= (_G.SST.Select_Bring_Distance or 250) then
-                                v.HumanoidRootPart.CFrame = PosMon
-                                v.HumanoidRootPart.CanCollide = false
-                                if v:FindFirstChild("Head") then v.Head.CanCollide = false end
-                                count = count + 1
-                                if count >= 3 then break end
+                                local canPull = true
+                                if isnetworkowner then
+                                    local ok, owned = pcall(isnetworkowner, mobHrp)
+                                    if ok and not owned then canPull = false end
+                                end
+                                if canPull then
+                                    mobHrp.CFrame = PosMon
+                                    mobHrp.Velocity = Vector3.new(0, 0, 0)
+                                    mobHrp.CanCollide = false
+                                    if v:FindFirstChild("Head") then v.Head.CanCollide = false end
+                                    mobHum.WalkSpeed = 0
+                                    mobHum.JumpPower = 0
+                                    if mobHum:FindFirstChild("Animator") then
+                                        mobHum.Animator:Destroy()
+                                    end
+                                    count = count + 1
+                                    if count >= 4 then break end
+                                end
                             end
                         end
                     end

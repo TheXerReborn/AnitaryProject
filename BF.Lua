@@ -310,6 +310,10 @@ SC:AddDropdownR("Accent Color", {"Cyan", "Purple", "Green", "Gold", "Red"}, "Cya
     end
 end)
 
+SC:AddDropdownR("Minimize Mode", {"Mini", "Dynamic Island"}, "Mini", function(mode)
+    HubUI:SetMinimizeMode(mode)
+end)
+
 SC:AddSliderR("Window Transparency (%)", 0, 50, 0, function(v)
     HubUI:SetTransparency(v)
 end)

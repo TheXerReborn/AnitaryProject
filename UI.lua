@@ -137,51 +137,122 @@ function Update:AddWindow(hubName, logo, keybind)
         noBtn.MouseButton1Click:Connect(function() confirmFrame:Destroy() end)
     end)
 
-    -- 🟡 ปุ่มย่อลง Dock (Minimize)
+    -- 🟡 ปุ่มย่อลง Dock (Minimize: Mini หรือ Dynamic Island)
     local originalSize = UDim2.new(0, 600, 0, 400)
     local originalPos = UDim2.new(0.5, 0, 0.5, 0)
     local isMinimized = false
+    local minimizeMode = "Mini"
 
     local function toggleRestore()
         local restoreBtn = IDekhere_Hub:FindFirstChild("RestoreButton")
+        local mainCorner = Main:FindFirstChildOfClass("UICorner")
         if isMinimized and restoreBtn then
-            Main.Visible = true
-            TweenService:Create(Main, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                Size = originalSize,
-                Position = originalPos,
-                BackgroundTransparency = 0
-            }):Play()
-            restoreBtn:Destroy()
+            if minimizeMode == "Dynamic Island" then
+                restoreBtn:Destroy()
+                Main.Visible = true
+                Main.Size = UDim2.new(0, 190, 0, 32)
+                Main.Position = UDim2.new(0.5, 0, 0, 28)
+                Main.BackgroundTransparency = 0
+                if mainCorner then
+                    TweenService:Create(mainCorner, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                        CornerRadius = UDim.new(0, 8)
+                    }):Play()
+                end
+                local expandTween = TweenService:Create(Main, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                    Size = originalSize,
+                    Position = originalPos,
+                    BackgroundTransparency = 0
+                })
+                expandTween:Play()
+                expandTween.Completed:Connect(function()
+                    Top.Visible = true
+                    PageContainer.Visible = true
+                end)
+            else
+                Main.Visible = true
+                Top.Visible = true
+                PageContainer.Visible = true
+                if mainCorner then mainCorner.CornerRadius = UDim.new(0, 8) end
+                TweenService:Create(Main, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    Size = originalSize,
+                    Position = originalPos,
+                    BackgroundTransparency = 0
+                }):Play()
+                restoreBtn:Destroy()
+            end
             isMinimized = false
         elseif not isMinimized then
             originalSize = Main.Size
             originalPos = Main.Position
             isMinimized = true
 
-            local shrinkTween = TweenService:Create(Main, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-                Size = UDim2.new(0, 0, 0, 0),
-                Position = UDim2.new(0.05, 0, 0.9, 0),
-                BackgroundTransparency = 1
-            })
-            shrinkTween:Play()
-            shrinkTween.Completed:Connect(function()
-                Main.Visible = false
-                local restoreBtn = Instance.new("ImageButton", IDekhere_Hub)
-                restoreBtn.Name = "RestoreButton"
-                restoreBtn.Size = UDim2.new(0, 45, 0, 45)
-                restoreBtn.Position = UDim2.new(0.02, 0, 0.85, 0)
-                restoreBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-                restoreBtn.Image = "rbxassetid://108287073891881"
-                restoreBtn.ZIndex = 9999
-                restoreBtn.Draggable = true
+            if minimizeMode == "Dynamic Island" then
+                Top.Visible = false
+                PageContainer.Visible = false
+                if mainCorner then
+                    TweenService:Create(mainCorner, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut), {
+                        CornerRadius = UDim.new(1, 0)
+                    }):Play()
+                end
+                local morphTween = TweenService:Create(Main, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut), {
+                    Size = UDim2.new(0, 190, 0, 32),
+                    Position = UDim2.new(0.5, 0, 0, 28),
+                    BackgroundTransparency = 0
+                })
+                morphTween:Play()
+                morphTween.Completed:Connect(function()
+                    Main.Visible = false
+                    local pill = Instance.new("TextButton", IDekhere_Hub)
+                    pill.Name = "RestoreButton"
+                    pill.AnchorPoint = Vector2.new(0.5, 0)
+                    pill.Size = UDim2.new(0, 165, 0, 28)
+                    pill.Position = UDim2.new(0.5, 0, 0, 12)
+                    pill.BackgroundColor3 = Color3.fromRGB(12, 12, 14)
+                    pill.Text = "●  " .. hubName
+                    pill.Font = Enum.Font.Code
+                    pill.TextColor3 = accentColor
+                    pill.TextSize = 12
+                    pill.AutoButtonColor = false
+                    pill.ZIndex = 9999
+                    pill.Draggable = true
 
-                Instance.new("UICorner", restoreBtn).CornerRadius = UDim.new(0, 10)
-                local s = Instance.new("UIStroke", restoreBtn)
-                s.Color = Color3.fromRGB(255, 204, 0)
-                s.Thickness = 1.5
+                    Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+                    local s = Instance.new("UIStroke", pill)
+                    s.Color = accentColor
+                    s.Thickness = 1.2
 
-                restoreBtn.MouseButton1Click:Connect(toggleRestore)
-            end)
+                    TweenService:Create(pill, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                        Size = UDim2.new(0, 190, 0, 32)
+                    }):Play()
+
+                    pill.MouseButton1Click:Connect(toggleRestore)
+                end)
+            else
+                local shrinkTween = TweenService:Create(Main, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+                    Size = UDim2.new(0, 0, 0, 0),
+                    Position = UDim2.new(0, 34, 0, 90),
+                    BackgroundTransparency = 1
+                })
+                shrinkTween:Play()
+                shrinkTween.Completed:Connect(function()
+                    Main.Visible = false
+                    local restoreBtn = Instance.new("ImageButton", IDekhere_Hub)
+                    restoreBtn.Name = "RestoreButton"
+                    restoreBtn.Size = UDim2.new(0, 45, 0, 45)
+                    restoreBtn.Position = UDim2.new(0, 12, 0, 68)
+                    restoreBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+                    restoreBtn.Image = "rbxassetid://108287073891881"
+                    restoreBtn.ZIndex = 9999
+                    restoreBtn.Draggable = true
+
+                    Instance.new("UICorner", restoreBtn).CornerRadius = UDim.new(0, 10)
+                    local s = Instance.new("UIStroke", restoreBtn)
+                    s.Color = Color3.fromRGB(255, 204, 0)
+                    s.Thickness = 1.5
+
+                    restoreBtn.MouseButton1Click:Connect(toggleRestore)
+                end)
+            end
         end
     end
 
@@ -237,6 +308,7 @@ function Update:AddWindow(hubName, logo, keybind)
 
     local TabListLayout = Instance.new("UIListLayout", TabBar)
     TabListLayout.FillDirection = Enum.FillDirection.Horizontal
+    TabListLayout.SortOrder = Enum.SortOrder.LayoutOrder
     TabListLayout.Padding = UDim.new(0, 4)
 
     local PageContainer = Instance.new("Frame", Main)
@@ -249,9 +321,11 @@ function Update:AddWindow(hubName, logo, keybind)
     PageLayout.EasingStyle = Enum.EasingStyle.Quad
     PageLayout.EasingDirection = Enum.EasingDirection.Out
     PageLayout.TweenTime = 0.25
+    PageLayout.SortOrder = Enum.SortOrder.LayoutOrder
 
     local uitab = {}
     local firstTab = true
+    local tabOrder = 0
     local accentColor = Color3.fromRGB(0, 255, 255)
     local secretTabBtn = nil
     local secretPasscode = "1234"
@@ -285,6 +359,13 @@ function Update:AddWindow(hubName, logo, keybind)
     function uitab:ResetPosition()
         isMaximized = false
         Main:TweenSizeAndPosition(UDim2.new(0, 600, 0, 400), UDim2.new(0.5, 0, 0.5, 0), "Out", "Quad", 0.3, true)
+    end
+
+    -- Helper: สลับโหมดย่อหน้าต่าง ("Mini" หรือ "Dynamic Island")
+    function uitab:SetMinimizeMode(mode)
+        if mode == "Dynamic Island" or mode == "Mini" then
+            minimizeMode = mode
+        end
     end
 
     -- Helper: ล็อกแท็บลับกลับคืน
@@ -407,8 +488,11 @@ function Update:AddWindow(hubName, logo, keybind)
     end
 
     function uitab:AddTab(title, icon)
+        tabOrder = tabOrder + 1
+
         local TabButton = Instance.new("TextButton", TabBar)
         TabButton.Name = title .. "_Btn"
+        TabButton.LayoutOrder = tabOrder
         TabButton.Text = title
         TabButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
         TabButton.Size = UDim2.new(0, 95, 1, 0)
@@ -419,6 +503,7 @@ function Update:AddWindow(hubName, logo, keybind)
 
         local PageFrame = Instance.new("Frame", PageContainer)
         PageFrame.Name = title .. "_Page"
+        PageFrame.LayoutOrder = tabOrder
         PageFrame.Size = UDim2.new(1, 0, 1, 0)
         PageFrame.BackgroundTransparency = 1
 
