@@ -52,32 +52,38 @@ function Update:AddWindow(hubName, logo, keybind)
     Main.Active = true
     Top.Active = true
 
-    -- ฟังก์ชันทำให้หน้าต่างลากได้
-    local function MakeDraggable(topbarobject, object)
-        local Dragging, DragInput, DragStart, StartPosition
-        topbarobject.InputBegan:Connect(function(input)
+    -- ฟังก์ชันทำให้หน้าต่างลากได้ (รองรับทั้ง PC และ Mobile/Touch)
+    local function MakeDraggable(handle, object)
+        local dragging = false
+        local dragStart = nil
+        local startPos = nil
+
+        handle.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                Dragging = true
-                DragStart = input.Position
-                StartPosition = object.Position
-                input.Changed:Connect(function()
-                    if input.UserInputState == Enum.UserInputState.End then Dragging = false end
-                end)
+                dragging = true
+                dragStart = input.Position
+                startPos = object.Position
             end
         end)
-        topbarobject.InputChanged:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-                DragInput = input
+
+        UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = false
             end
         end)
+
         UserInputService.InputChanged:Connect(function(input)
-            if input == DragInput and Dragging then
-                local Delta = input.Position - DragStart
-                object.Position = UDim2.new(StartPosition.X.Scale, StartPosition.X.Offset + Delta.X, StartPosition.Y.Scale, StartPosition.Y.Offset + Delta.Y)
+            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                local delta = input.Position - dragStart
+                object.Position = UDim2.new(
+                    startPos.X.Scale, startPos.X.Offset + delta.X,
+                    startPos.Y.Scale, startPos.Y.Offset + delta.Y
+                )
             end
         end)
     end
     MakeDraggable(Top, Main)
+    MakeDraggable(Main, Main)
 
     -- ปุ่ม macOS 3 สี (Close, Minimize, Maximize)
     local function createMacButton(name, color, posX, onClick)
@@ -212,18 +218,17 @@ function Update:AddWindow(hubName, logo, keybind)
                     local existing = IDekhere_Hub:FindFirstChild("RestoreButton")
                     if existing then existing:Destroy() end
 
-                    local pill = Instance.new("TextButton", IDekhere_Hub)
+                    local pill = Instance.new("Frame", IDekhere_Hub)
                     pill.Name = "RestoreButton"
                     pill.AnchorPoint = Vector2.new(0.5, 0)
-                    pill.Size = UDim2.new(0, 185, 0, 28)
+                    pill.Size = UDim2.new(0, 210, 0, 28)
                     pill.Position = UDim2.new(0.5, 0, 0, 6)
                     pill.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
-                    pill.Text = ""
-                    pill.AutoButtonColor = false
+                    pill.ClipsDescendants = true
                     pill.Active = true
                     pill.ZIndex = 9999
 
-                    Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+                    Instance.new("UICorner", pill).CornerRadius = UDim.new(0, 17)
 
                     local grad = Instance.new("UIGradient", pill)
                     grad.Rotation = 90
@@ -233,38 +238,169 @@ function Update:AddWindow(hubName, logo, keybind)
                     })
 
                     local s = Instance.new("UIStroke", pill)
+                    s.Name = "IslandStroke"
                     s.Color = accentColor
                     s.Thickness = 1.2
                     s.Transparency = 0.25
 
-                    local dot = Instance.new("Frame", pill)
+                    -- Header bar (always visible)
+                    local header = Instance.new("TextButton", pill)
+                    header.Name = "HeaderBtn"
+                    header.Size = UDim2.new(1, -34, 0, 34)
+                    header.Position = UDim2.new(0, 0, 0, 0)
+                    header.BackgroundTransparency = 1
+                    header.Text = ""
+                    header.ZIndex = 10000
+
+                    local dot = Instance.new("Frame", header)
                     dot.Name = "StatusDot"
                     dot.AnchorPoint = Vector2.new(0, 0.5)
                     dot.Position = UDim2.new(0, 14, 0.5, 0)
                     dot.Size = UDim2.new(0, 9, 0, 9)
                     dot.BackgroundColor3 = accentColor
                     dot.BorderSizePixel = 0
-                    dot.ZIndex = 10000
+                    dot.ZIndex = 10001
                     Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
 
-                    local pLbl = Instance.new("TextLabel", pill)
+                    local pLbl = Instance.new("TextLabel", header)
                     pLbl.Name = "StatusLabel"
                     pLbl.BackgroundTransparency = 1
-                    pLbl.Position = UDim2.new(0, 30, 0, 0)
-                    pLbl.Size = UDim2.new(1, -44, 1, 0)
+                    pLbl.Position = UDim2.new(0, 29, 0, 0)
+                    pLbl.Size = UDim2.new(0.58, -29, 1, 0)
                     pLbl.Font = Enum.Font.GothamBold
                     pLbl.Text = (islandStatus ~= "" and islandStatus or hubName)
                     pLbl.TextColor3 = Color3.fromRGB(245, 245, 250)
-                    pLbl.TextSize = 12
+                    pLbl.TextSize = 11
                     pLbl.TextXAlignment = Enum.TextXAlignment.Left
                     pLbl.TextTruncate = Enum.TextTruncate.AtEnd
-                    pLbl.ZIndex = 10000
+                    pLbl.ZIndex = 10001
+
+                    local statsLbl = Instance.new("TextLabel", header)
+                    statsLbl.Name = "StatsLabel"
+                    statsLbl.BackgroundTransparency = 1
+                    statsLbl.Position = UDim2.new(0.56, 0, 0, 0)
+                    statsLbl.Size = UDim2.new(0.44, -2, 1, 0)
+                    statsLbl.Font = Enum.Font.Code
+                    statsLbl.Text = "-- FPS"
+                    statsLbl.TextColor3 = accentColor
+                    statsLbl.TextSize = 10
+                    statsLbl.TextXAlignment = Enum.TextXAlignment.Right
+                    statsLbl.ZIndex = 10001
+
+                    -- Expand Quick Controls button
+                    local expanded = false
+                    local expandBtn = Instance.new("TextButton", pill)
+                    expandBtn.Name = "ExpandBtn"
+                    expandBtn.Size = UDim2.new(0, 28, 0, 34)
+                    expandBtn.Position = UDim2.new(1, -30, 0, 0)
+                    expandBtn.BackgroundTransparency = 1
+                    expandBtn.Text = "▾"
+                    expandBtn.Font = Enum.Font.GothamBold
+                    expandBtn.TextColor3 = Color3.fromRGB(200, 200, 210)
+                    expandBtn.TextSize = 13
+                    expandBtn.ZIndex = 10001
+
+                    -- Quick Controls panel
+                    local qPanel = Instance.new("Frame", pill)
+                    qPanel.Name = "QuickPanel"
+                    qPanel.Position = UDim2.new(0, 10, 0, 40)
+                    qPanel.Size = UDim2.new(1, -20, 0, 36)
+                    qPanel.BackgroundTransparency = 1
+                    qPanel.Visible = false
+                    qPanel.ZIndex = 10000
+
+                    local qLayout = Instance.new("UIListLayout", qPanel)
+                    qLayout.FillDirection = Enum.FillDirection.Horizontal
+                    qLayout.Padding = UDim.new(0, 6)
+                    qLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+                    local function makeQuickBtn(text, color, onClick)
+                        local qb = Instance.new("TextButton", qPanel)
+                        qb.Size = UDim2.new(0, 60, 0, 28)
+                        qb.BackgroundColor3 = color
+                        qb.Text = text
+                        qb.Font = Enum.Font.GothamBold
+                        qb.TextColor3 = Color3.fromRGB(255, 255, 255)
+                        qb.TextSize = 10
+                        qb.ZIndex = 10001
+                        Instance.new("UICorner", qb).CornerRadius = UDim.new(0, 8)
+                        qb.MouseButton1Click:Connect(onClick)
+                        return qb
+                    end
+
+                    makeQuickBtn("Open", Color3.fromRGB(45, 45, 55), toggleRestore)
+                    makeQuickBtn("Farm", Color3.fromRGB(0, 145, 90), function()
+                        if _G.SST then
+                            _G.SST.Auto_Farm_Level = not _G.SST.Auto_Farm_Level
+                            if _G.SST_Save then pcall(_G.SST_Save) end
+                        end
+                    end)
+                    makeQuickBtn("Chest", Color3.fromRGB(185, 130, 0), function()
+                        if _G.SST then
+                            _G.SST.Auto_Chest = not _G.SST.Auto_Chest
+                            if _G.SST_Save then pcall(_G.SST_Save) end
+                        end
+                    end)
+                    makeQuickBtn("Stop", Color3.fromRGB(185, 50, 50), function()
+                        if _G.SST then
+                            _G.SST.Auto_Farm_Level = false
+                            _G.SST.Auto_Chest = false
+                            if _G.SST_Save then pcall(_G.SST_Save) end
+                        end
+                        if _G.SST_StopTween then pcall(_G.SST_StopTween) end
+                    end)
+
+                    -- Pulse animation on StatusDot
+                    task.spawn(function()
+                        while pill and pill.Parent do
+                            local isActive = _G.SST and (_G.SST.Auto_Farm_Level or _G.SST.Auto_Chest)
+                            local targetColor = isActive and Color3.fromRGB(52, 199, 89) or accentColor
+                            dot.BackgroundColor3 = targetColor
+                            TweenService:Create(dot, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                                BackgroundTransparency = 0.65
+                            }):Play()
+                            task.wait(0.6)
+                            if not pill or not pill.Parent then break end
+                            TweenService:Create(dot, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                                BackgroundTransparency = 0
+                            }):Play()
+                            task.wait(0.6)
+                        end
+                    end)
+
+                    -- Live FPS & Ping updater
+                    task.spawn(function()
+                        local frames = 0
+                        local conn = game:GetService("RunService").RenderStepped:Connect(function()
+                            frames = frames + 1
+                        end)
+                        while pill and pill.Parent do
+                            frames = 0
+                            task.wait(1)
+                            if not pill or not pill.Parent then break end
+                            local ping = 0
+                            pcall(function()
+                                ping = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
+                            end)
+                            statsLbl.Text = tostring(frames) .. "FPS " .. tostring(ping) .. "ms"
+                        end
+                        if conn then conn:Disconnect() end
+                    end)
+
+                    expandBtn.MouseButton1Click:Connect(function()
+                        expanded = not expanded
+                        expandBtn.Text = expanded and "▴" or "▾"
+                        qPanel.Visible = expanded
+                        TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                            Size = expanded and UDim2.new(0, 290, 0, 82) or UDim2.new(0, 290, 0, 34)
+                        }):Play()
+                    end)
 
                     TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                        Size = UDim2.new(0, 225, 0, 34)
+                        Size = UDim2.new(0, 290, 0, 34)
                     }):Play()
 
-                    pill.MouseButton1Click:Connect(toggleRestore)
+                    header.MouseButton1Click:Connect(toggleRestore)
                 end)
             else
                 local shrinkTween = TweenService:Create(Main, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
@@ -376,20 +512,36 @@ function Update:AddWindow(hubName, logo, keybind)
         islandStatus = tostring(text or "")
         local pill = IDekhere_Hub:FindFirstChild("RestoreButton")
         if pill then
-            local lbl = pill:FindFirstChild("StatusLabel")
+            local lbl = pill:FindFirstChild("StatusLabel", true)
             if lbl and lbl:IsA("TextLabel") then
                 lbl.Text = (islandStatus ~= "" and islandStatus or hubName)
-            elseif pill:IsA("TextButton") then
-                pill.Text = (islandStatus ~= "" and ("●  " .. islandStatus) or ("●  " .. hubName))
             end
         end
     end
 
-    -- Helper: Toast Notification สไตล์ macOS
+    -- Helper: Toast Notification สไตล์ macOS (เด้งบน Dynamic Island ถ้าย่ออยู่)
     function uitab:Notify(title, msg, duration)
         if _G.SST and _G.SST.Disible_Notifications then return end
         duration = duration or 2.5
         task.spawn(function()
+            local pill = IDekhere_Hub:FindFirstChild("RestoreButton")
+            if isMinimized and minimizeMode == "Dynamic Island" and pill and pill:FindFirstChild("StatusLabel", true) then
+                local lbl = pill:FindFirstChild("StatusLabel", true)
+                local oldText = lbl.Text
+                lbl.Text = tostring(msg or title)
+                TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                    Size = UDim2.new(0, 330, 0, 38)
+                }):Play()
+                task.wait(duration)
+                if pill and pill.Parent and lbl and lbl.Parent then
+                    lbl.Text = (islandStatus ~= "" and islandStatus or oldText)
+                    TweenService:Create(pill, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                        Size = UDim2.new(0, 290, 0, 34)
+                    }):Play()
+                end
+                return
+            end
+
             local existing = IDekhere_Hub:FindFirstChild("ToastNotif")
             if existing then existing:Destroy() end
 

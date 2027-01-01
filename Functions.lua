@@ -1035,14 +1035,15 @@ task.spawn(function()
     end
 end)
 
--- 11. Auto Chest Loop (Beta)
+-- 11. Auto Chest Loop (Beta - ใช้ Tween เก็บต่อเนื่องจนกว่าจะปิด)
 task.spawn(function()
-    while task.wait(0.25) do
+    while task.wait(0.15) do
         if _G.SST.Auto_Chest then
             pcall(function()
                 local char = LocalPlayer.Character
                 local hrp = char and char:FindFirstChild("HumanoidRootPart")
                 if not hrp then return end
+
                 local nearest, minDist = nil, math.huge
                 for _, obj in ipairs(workspace:GetDescendants()) do
                     if (obj.Name == "Chest1" or obj.Name == "Chest2" or obj.Name == "Chest3") and obj:IsA("BasePart") then
@@ -1053,8 +1054,17 @@ task.spawn(function()
                         end
                     end
                 end
-                if nearest then
-                    Tween(nearest.CFrame)
+
+                if nearest and nearest.Parent then
+                    repeat
+                        task.wait(0.05)
+                        char = LocalPlayer.Character
+                        hrp = char and char:FindFirstChild("HumanoidRootPart")
+                        if not hrp or not nearest or not nearest.Parent then break end
+                        Tween(nearest.CFrame)
+                    until not _G.SST.Auto_Chest or not nearest.Parent or (hrp.Position - nearest.Position).Magnitude <= 6
+                    StopTween()
+                    task.wait(0.1)
                 end
             end)
         end

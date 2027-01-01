@@ -18,6 +18,8 @@ local Update = loadstring(game:HttpGet(BASE_URL .. "UI.lua"))()
 -- Shortcuts
 local SS            = Core.SaveSettings
 local StopTween     = Core.StopTween
+_G.SST_Save         = SS
+_G.SST_StopTween    = StopTween
 local Hop           = Core.Hop
 local Rejoin        = Core.Rejoin
 local World1        = Core.World1
