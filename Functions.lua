@@ -837,18 +837,88 @@ end
 -- ================================================================
 -- [PART 7] DATA LISTS & HELPER ACTIONS
 -- ================================================================
+-- แต่ละวัสดุมีจุดเกิด (Sea) ตามโลกที่เลือก
+-- Namemon = ชื่อมอนที่ดรอป, Sea = โลกที่ฟาร์ม (1/2/3)
+-- CFrameMon = จุดเกิดมอน (ใช้ตอนไม่มีมอนอยู่)
 local Materials = {
-    ["Leather"]              = { Namemon = {"Pirate", "Brute"}, CFrameMon = CFrame.new(-1136, 57, 4118) },
-    ["Scrap Metal"]          = { Namemon = {"Pirate", "Brute"}, CFrameMon = CFrame.new(-1136, 57, 4118) },
-    ["Angel Wings"]          = { Namemon = {"God's Guard", "Shanda"}, CFrameMon = CFrame.new(-4721, 843, -1949) },
-    ["Fish Tail"]            = { Namemon = {"Fishman Warrior", "Fishman Commando"}, CFrameMon = CFrame.new(60875, 35, 1434) },
-    ["Magma Ore"]            = { Namemon = {"Magma Ninja", "Lava Pirate"}, CFrameMon = CFrame.new(-5229, 20, -5297) },
-    ["Bones"]                = { Namemon = {"Posessed Mummy", "Demonic Soul", "Living Zombie", "Reborn Skeleton"}, CFrameMon = CFrame.new(-9515, 164, 5786) },
-    ["Dragon Scale"]         = { Namemon = {"Dragon Crew Warrior", "Dragon Crew Archer"}, CFrameMon = CFrame.new(6241, 51, -1243) },
-    ["Mini Tusk"]            = { Namemon = {"Mythological Pirate"}, CFrameMon = CFrame.new(-13869, 564, -7084) },
-    ["Demonic Wisp"]         = { Namemon = {"Demonic Soul"}, CFrameMon = CFrame.new(-9712, 204, 6193) },
-    ["Vampire Fang"]         = { Namemon = {"Zombie"}, CFrameMon = CFrame.new(-5695, 124, -775) },
+    ["Leather"] = {
+        Sea = 1, Namemon = {"Pirate", "Brute"},
+        CFrameMon = CFrame.new(-1257, 54, 4091),
+        [2] = { Namemon = {"Mercenary"}, CFrameMon = CFrame.new(-1026, 73, 1375) },
+    },
+    ["Scrap Metal"] = {
+        Sea = 1, Namemon = {"Pirate", "Brute"},
+        CFrameMon = CFrame.new(-1257, 54, 4091),
+        [2] = { Namemon = {"Mercenary"}, CFrameMon = CFrame.new(-1026, 73, 1375) },
+        [3] = { Namemon = {"Pirate Millionaire"}, CFrameMon = CFrame.new(-364, 116, 5692) },
+    },
+    ["Angel Wings"] = {
+        Sea = 1, Namemon = {"Royal Soldier", "Royal Squad"},
+        CFrameMon = CFrame.new(-7742, 5634, -1564),
+    },
+    ["Fish Tail"] = {
+        Sea = 1, Namemon = {"Fishman Warrior", "Fishman Commando"},
+        CFrameMon = CFrame.new(60931, 19, 1574),
+        [3] = { Namemon = {"Fishman Raider", "Fishman Captain"}, CFrameMon = CFrame.new(-10679, 398, -8975) },
+    },
+    ["Magma Ore"] = {
+        Sea = 1, Namemon = {"Military Soldier", "Military Spy"},
+        CFrameMon = CFrame.new(-5408, 11, 8456),
+        [2] = { Namemon = {"Lava Pirate", "Magma Ninja"}, CFrameMon = CFrame.new(-5241, 50, -4713) },
+    },
+    ["Bones"] = {
+        Sea = 3, Namemon = {"Posessed Mummy", "Demonic Soul", "Living Zombie", "Reborn Skeleton"},
+        CFrameMon = CFrame.new(-9479, 141, 5566),
+    },
+    ["Dragon Scale"] = {
+        Sea = 3, Namemon = {"Dragon Crew Warrior", "Dragon Crew Archer"},
+        CFrameMon = CFrame.new(6689, 378, 331),
+    },
+    ["Mini Tusk"] = {
+        Sea = 3, Namemon = {"Mythological Pirate"},
+        CFrameMon = CFrame.new(-13510, 584, -6986),
+    },
+    ["Demonic Wisp"] = {
+        Sea = 3, Namemon = {"Demonic Soul"},
+        CFrameMon = CFrame.new(-9495, 453, 5977),
+    },
+    ["Vampire Fang"] = {
+        Sea = 2, Namemon = {"Vampire"},
+        CFrameMon = CFrame.new(-6030, 6, -1281),
+    },
+    ["Yeti Fur"] = {
+        Sea = 1, Namemon = {"Yeti"},
+        CFrameMon = CFrame.new(1255, 120, -1200),
+    },
+    ["Ectoplasm"] = {
+        Sea = 2, Namemon = {"Ship Deckhand", "Ship Engineer", "Ship Steward", "Ship Officer"},
+        CFrameMon = CFrame.new(920, 125, 32800),
+    },
+    ["Mystic Droplet"] = {
+        Sea = 2, Namemon = {"Sea Soldier", "Water Fighter"},
+        CFrameMon = CFrame.new(-3350, 282, -10527),
+    },
+    ["Radioactive Material"] = {
+        Sea = 2, Namemon = {"Factory Staff"},
+        CFrameMon = CFrame.new(-73, 149, -112),
+    },
+    ["Gunpowder"] = {
+        Sea = 3, Namemon = {"Pistol Billionaire"},
+        CFrameMon = CFrame.new(-394, 135, 5981),
+    },
+    ["Conjured Cocoa"] = {
+        Sea = 3, Namemon = {"Cocoa Warrior", "Chocolate Bar Battler"},
+        CFrameMon = CFrame.new(400, 81, -12257),
+    },
 }
+
+-- หาข้อมูลวัสดุตามโลกปัจจุบัน (ถ้าไม่มี البياناتของโลกนี้ ใช้Sea หลัก)
+local function GetMaterialInfo(mat, world)
+    if not mat then return nil end
+    local info = mat[world]
+    if info then return info end
+    return { Namemon = mat.Namemon, CFrameMon = mat.CFrameMon, Sea = mat.Sea }
+end
 
 local MatList = {}
 for k, _ in pairs(Materials) do table.insert(MatList, k) end
@@ -1048,6 +1118,7 @@ local matTarget = nil
 local matDeadAt = 0
 local matSelected = nil
 local matLastKill = 0
+local matSeaWarned = false
 
 task.spawn(function()
     while task.wait(0.1) do
@@ -1071,7 +1142,12 @@ task.spawn(function()
             end
             matSelected = _G.SST.Select_Materials
 
-            local names = mat.Namemon
+            -- เลือกข้อมูลของโลกปัจจุบัน (1/2/3) ถ้าโลกนี้ไม่มีข้อมูลวัสดุนี้ จะใช้ Sea หลัก
+            local world = 1
+            if World2 then world = 2 elseif World3 then world = 3 end
+            local info = GetMaterialInfo(mat, world)
+            local names = info and info.Namemon or {}
+            local spawnPos = info and info.CFrameMon or mat.CFrameMon
             local function isMatMob(v)
                 if not (v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart")) then return false end
                 if v.Humanoid.Health <= 0 then return false end
@@ -1079,6 +1155,12 @@ task.spawn(function()
                     if v.Name == n or string.find(v.Name, n, 1, true) then return true end
                 end
                 return false
+            end
+
+            -- โลกไม่ตรงกับ Sea ของวัสดุ แจ้งเตือนครั้งเดียว
+            if info and info.Sea and info.Sea ~= world and not matSeaWarned then
+                matSeaWarned = true
+                pcall(function() HubUI:Notify("Auto Farm Material", "วัสดุนี้ดรอปใน Sea " .. tostring(info.Sea) .. " ไม่ใช่ Sea " .. tostring(world), 4) end)
             end
 
             local enemies = workspace:FindFirstChild("Enemies")
@@ -1146,7 +1228,7 @@ task.spawn(function()
                     matDeadAt = 0
                 else
                     PosMon = nil
-                    Tween(mat.CFrameMon)
+                    Tween(spawnPos)
                 end
             end
         end)
@@ -1319,7 +1401,11 @@ end
 
 local function SnapMaterial()
     local mat = Materials[_G.SST.Select_Materials]
-    if mat then SnapTo(mat.CFrameMon) end
+    if not mat then return end
+    local world = 1
+    if World2 then world = 2 elseif World3 then world = 3 end
+    local info = GetMaterialInfo(mat, world)
+    SnapTo((info and info.CFrameMon) or mat.CFrameMon)
 end
 
 local function SnapBoss()
