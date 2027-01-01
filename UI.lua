@@ -48,6 +48,9 @@ function Update:AddWindow(hubName, logo, keybind)
     Top.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
     Instance.new("UICorner", Top).CornerRadius = UDim.new(0, 8)
 
+    Main.Active = true
+    Top.Active = true
+
     -- ฟังก์ชันทำให้หน้าต่างลากได้
     local function MakeDraggable(topbarobject, object)
         local Dragging, DragInput, DragStart, StartPosition
@@ -146,6 +149,7 @@ function Update:AddWindow(hubName, logo, keybind)
     local function toggleRestore()
         local restoreBtn = IDekhere_Hub:FindFirstChild("RestoreButton")
         local mainCorner = Main:FindFirstChildOfClass("UICorner")
+        local pageCont = Main:FindFirstChild("PageContainer")
         if isMinimized and restoreBtn then
             if minimizeMode == "Dynamic Island" then
                 restoreBtn:Destroy()
@@ -166,12 +170,12 @@ function Update:AddWindow(hubName, logo, keybind)
                 expandTween:Play()
                 expandTween.Completed:Connect(function()
                     Top.Visible = true
-                    PageContainer.Visible = true
+                    if pageCont then pageCont.Visible = true end
                 end)
             else
                 Main.Visible = true
                 Top.Visible = true
-                PageContainer.Visible = true
+                if pageCont then pageCont.Visible = true end
                 if mainCorner then mainCorner.CornerRadius = UDim.new(0, 8) end
                 TweenService:Create(Main, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
                     Size = originalSize,
@@ -188,7 +192,7 @@ function Update:AddWindow(hubName, logo, keybind)
 
             if minimizeMode == "Dynamic Island" then
                 Top.Visible = false
-                PageContainer.Visible = false
+                if pageCont then pageCont.Visible = false end
                 if mainCorner then
                     TweenService:Create(mainCorner, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut), {
                         CornerRadius = UDim.new(1, 0)
@@ -358,7 +362,17 @@ function Update:AddWindow(hubName, logo, keybind)
     -- Helper: รีเซ็ตตำแหน่งหน้าต่างกลับกลางจอ
     function uitab:ResetPosition()
         isMaximized = false
+        originalSize = UDim2.new(0, 600, 0, 400)
         Main:TweenSizeAndPosition(UDim2.new(0, 600, 0, 400), UDim2.new(0.5, 0, 0.5, 0), "Out", "Quad", 0.3, true)
+    end
+
+    -- Helper: ปรับขนาดหน้าต่างหลัก (กว้าง x สูง)
+    function uitab:SetSize(width, height)
+        local w = math.clamp(width or Main.Size.X.Offset, 420, 950)
+        local h = math.clamp(height or Main.Size.Y.Offset, 280, 650)
+        isMaximized = false
+        originalSize = UDim2.new(0, w, 0, h)
+        Main.Size = originalSize
     end
 
     -- Helper: สลับโหมดย่อหน้าต่าง ("Mini" หรือ "Dynamic Island")

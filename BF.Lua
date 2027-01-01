@@ -314,6 +314,17 @@ SC:AddDropdownR("Minimize Mode", {"Mini", "Dynamic Island"}, "Mini", function(mo
     HubUI:SetMinimizeMode(mode)
 end)
 
+local uiWidth, uiHeight = 600, 400
+SC:AddSliderR("UI Width", 420, 900, 600, function(v)
+    uiWidth = v
+    HubUI:SetSize(uiWidth, uiHeight)
+end)
+
+SC:AddSliderR("UI Height", 280, 650, 400, function(v)
+    uiHeight = v
+    HubUI:SetSize(uiWidth, uiHeight)
+end)
+
 SC:AddSliderR("Window Transparency (%)", 0, 50, 0, function(v)
     HubUI:SetTransparency(v)
 end)
