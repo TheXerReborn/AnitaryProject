@@ -415,6 +415,88 @@ function Update:AddWindow(hubName, logo, keybind)
                     end
                     islandApi.refresh = refreshIsland
 
+                    -- เมนูวงกลมข้างล่าง Island: แตะ Island = เปิด/ปิด
+                    local islandMenu = nil
+                    local islandMenuBtns = {}
+                    local function closeIslandMenu()
+                        if islandMenu and islandMenu.Parent then islandMenu:Destroy() end
+                        islandMenu = nil
+                        islandMenuBtns = {}
+                    end
+                    local function toggleSetting(key)
+                        if _G.SST then
+                            _G.SST[key] = not _G.SST[key]
+                            if _G.SST_Save then pcall(_G.SST_Save) end
+                        end
+                    end
+                    local function openIslandMenu()
+                        if islandMenu and islandMenu.Parent then
+                            closeIslandMenu()
+                            return
+                        end
+                        local row = Instance.new("Frame", pill)
+                        row.Name = "IslandRoundMenu"
+                        row.AnchorPoint = Vector2.new(0.5, 0)
+                        row.Position = UDim2.new(0.5, 0, 0, 40)
+                        row.Size = UDim2.new(0, 336, 0, 40)
+                        row.BackgroundTransparency = 1
+                        row.ZIndex = 10002
+                        local layout = Instance.new("UIListLayout", row)
+                        layout.FillDirection = Enum.FillDirection.Horizontal
+                        layout.Padding = UDim.new(0, 4)
+                        layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+                        islandMenu = row
+                        local function addRound(text, color, onClick, key)
+                            local b = Instance.new("TextButton", row)
+                            b.Size = UDim2.new(0, 38, 0, 38)
+                            b.BackgroundColor3 = key and color:Lerp(Color3.new(0, 0, 0), 0.55) or color
+                            b.Text = text
+                            b.Font = Enum.Font.GothamBold
+                            b.TextColor3 = Color3.fromRGB(255, 255, 255)
+                            b.TextSize = 9
+                            b.ZIndex = 10003
+                            Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
+                            local st2 = Instance.new("UIStroke", b)
+                            st2.Color = Color3.fromRGB(255, 255, 255)
+                            st2.Thickness = 1
+                            st2.Transparency = 0.75
+                            b.MouseButton1Click:Connect(onClick)
+                            if key then
+                                table.insert(islandMenuBtns, { btn = b, color = color, key = key })
+                            end
+                        end
+                        addRound("View", Color3.fromRGB(70, 70, 85), function()
+                            islandView = islandView % 3 + 1
+                            refreshIsland()
+                            closeIslandMenu()
+                        end)
+                        addRound("Open", Color3.fromRGB(45, 45, 55), function()
+                            closeIslandMenu()
+                            toggleRestore()
+                        end)
+                        addRound("Farm", Color3.fromRGB(0, 145, 90), function() toggleSetting("Auto_Farm_Level") end, "Auto_Farm_Level")
+                        addRound("Atk", Color3.fromRGB(0, 110, 170), function() toggleSetting("Auto_Attack") end, "Auto_Attack")
+                        addRound("Bring", Color3.fromRGB(110, 75, 190), function() toggleSetting("Bring_Mob") end, "Bring_Mob")
+                        addRound("Island", Color3.fromRGB(0, 130, 140), function()
+                            closeIslandMenu()
+                            if _G.HubTeleportIsland then _G.HubTeleportIsland() end
+                        end)
+                        addRound("Chest", Color3.fromRGB(185, 130, 0), function() toggleSetting("Auto_Chest") end, "Auto_Chest")
+                        addRound("Stop", Color3.fromRGB(185, 50, 50), function()
+                            if _G.SST then
+                                _G.SST.Auto_Farm_Level = false
+                                _G.SST.Auto_Farm_Material = false
+                                _G.SST.Auto_Chest = false
+                                _G.SST.Auto_Chest_Island = false
+                                _G.SST.Auto_Collect_Fruit = false
+                                _G.SST.Auto_Attack = false
+                                if _G.SST_Save then pcall(_G.SST_Save) end
+                            end
+                            if _G.SST_StopTween then pcall(_G.SST_StopTween) end
+                            closeIslandMenu()
+                        end)
+                    end
+
                     -- Pulse animation on StatusDot + ขอบเปลี่ยนสีตามสถานะ + สีปุ่มลัด
                     task.spawn(function()
                         while pill and pill.Parent do
@@ -423,6 +505,10 @@ function Update:AddWindow(hubName, logo, keybind)
                             s.Color = stateColor
                             s.Transparency = strokeAlpha
                             for _, q in ipairs(quickBtns) do
+                                local on = _G.SST and _G.SST[q.key]
+                                q.btn.BackgroundColor3 = on and q.color or q.color:Lerp(Color3.new(0, 0, 0), 0.55)
+                            end
+                            for _, q in ipairs(islandMenuBtns) do
                                 local on = _G.SST and _G.SST[q.key]
                                 q.btn.BackgroundColor3 = on and q.color or q.color:Lerp(Color3.new(0, 0, 0), 0.55)
                             end
@@ -464,6 +550,7 @@ function Update:AddWindow(hubName, logo, keybind)
                         expanded = not expanded
                         expandBtn.Text = expanded and "▴" or "▾"
                         qPanel.Visible = expanded
+                        if expanded then closeIslandMenu() end
                         TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
                             Size = expanded and UDim2.new(0, 390, 0, 82) or UDim2.new(0, 390, 0, 34)
                         }):Play()
@@ -473,10 +560,9 @@ function Update:AddWindow(hubName, logo, keybind)
                         Size = UDim2.new(0, 390, 0, 34)
                     }):Play()
 
-                    -- แตะที่ Island = สลับมุมมอง 3 แบบ
+                    -- แตะที่ Island = เปิด/ปิดเมนูวงกลมข้างล่าง
                     header.MouseButton1Click:Connect(function()
-                        islandView = islandView % 3 + 1
-                        refreshIsland()
+                        openIslandMenu()
                     end)
                 end)
             else
@@ -495,7 +581,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     restoreBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
                     restoreBtn.Image = "rbxassetid://108287073891881"
                     restoreBtn.ZIndex = 9999
-                    restoreBtn.Draggable = true
+                    restoreBtn.Draggable = false
 
                     Instance.new("UICorner", restoreBtn).CornerRadius = UDim.new(0, 10)
                     local s = Instance.new("UIStroke", restoreBtn)
@@ -727,27 +813,183 @@ function Update:AddWindow(hubName, logo, keybind)
                         end)
                     end
 
+                    -- กดค้าง = วงกลมรอบปุ่ม ลากนิ้วไปวางบนวงกลมเพื่อเปิด/ปิดฟีเจอร์
+                    local radialMenu = nil
+                    local radialItems = {}
+                    local radialOpen = false
+                    local pressed = false
+                    local dragging = false
+                    local longPressDone = false
                     local pressAt = 0
-                    restoreBtn.MouseButton1Down:Connect(function()
+                    local startPointer = Vector2.new(0, 0)
+                    local lastPointer = Vector2.new(0, 0)
+                    local startBtnPos = UDim2.new(0, 0, 0, 0)
+
+                    local function closeRadial()
+                        radialOpen = false
+                        radialItems = {}
+                        if radialMenu and radialMenu.Parent then radialMenu:Destroy() end
+                        radialMenu = nil
+                    end
+
+                    local function openRadial()
+                        closeRadial()
+                        radialOpen = true
+                        local cam = workspace.CurrentCamera
+                        local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+                        local ap = restoreBtn.AbsolutePosition
+                        local sz = restoreBtn.AbsoluteSize
+                        local c = ap + sz / 2
+                        c = Vector2.new(math.clamp(c.X, 100, math.max(100, vp.X - 100)), math.clamp(c.Y, 100, math.max(100, vp.Y - 100)))
+                        local ring = Instance.new("Frame", IDekhere_Hub)
+                        ring.Name = "MiniRadial"
+                        ring.AnchorPoint = Vector2.new(0.5, 0.5)
+                        ring.Position = UDim2.new(0, c.X, 0, c.Y)
+                        ring.Size = UDim2.new(0, 196, 0, 196)
+                        ring.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+                        ring.BackgroundTransparency = 0.45
+                        ring.ZIndex = 10001
+                        Instance.new("UICorner", ring).CornerRadius = UDim.new(1, 0)
+                        local ringStroke = Instance.new("UIStroke", ring)
+                        ringStroke.Color = Color3.fromRGB(255, 204, 0)
+                        ringStroke.Thickness = 1.5
+                        ringStroke.Transparency = 0.35
+                        radialMenu = ring
+                        local defs = {
+                            { text = "Farm", color = Color3.fromRGB(0, 145, 90), key = "Auto_Farm_Level" },
+                            { text = "Atk", color = Color3.fromRGB(0, 110, 170), key = "Auto_Attack" },
+                            { text = "Bring", color = Color3.fromRGB(110, 75, 190), key = "Bring_Mob" },
+                            { text = "Chest", color = Color3.fromRGB(185, 130, 0), key = "Auto_Chest" },
+                            { text = "Island", color = Color3.fromRGB(0, 130, 140), fn = function()
+                                if _G.HubTeleportIsland then _G.HubTeleportIsland() end
+                            end },
+                            { text = "Stop", color = Color3.fromRGB(185, 50, 50), fn = function()
+                                if _G.SST then
+                                    _G.SST.Auto_Farm_Level = false
+                                    _G.SST.Auto_Farm_Material = false
+                                    _G.SST.Auto_Chest = false
+                                    _G.SST.Auto_Chest_Island = false
+                                    _G.SST.Auto_Collect_Fruit = false
+                                    _G.SST.Auto_Attack = false
+                                    if _G.SST_Save then pcall(_G.SST_Save) end
+                                end
+                                if _G.SST_StopTween then pcall(_G.SST_StopTween) end
+                            end },
+                        }
+                        local n = #defs
+                        for i, d in ipairs(defs) do
+                            local ang = -math.pi / 2 + (i - 1) * (2 * math.pi / n)
+                            local dx = math.cos(ang) * 78
+                            local dy = math.sin(ang) * 78
+                            local b = Instance.new("TextButton", ring)
+                            b.AnchorPoint = Vector2.new(0.5, 0.5)
+                            b.Position = UDim2.new(0.5, dx, 0.5, dy)
+                            b.Size = UDim2.new(0, 48, 0, 48)
+                            local on = d.key and _G.SST and _G.SST[d.key]
+                            b.BackgroundColor3 = on and d.color or d.color:Lerp(Color3.new(0, 0, 0), 0.5)
+                            b.Text = d.text
+                            b.Font = Enum.Font.GothamBold
+                            b.TextColor3 = Color3.fromRGB(255, 255, 255)
+                            b.TextSize = 10
+                            b.AutoButtonColor = false
+                            b.ZIndex = 10002
+                            Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
+                            local bs = Instance.new("UIStroke", b)
+                            bs.Color = Color3.fromRGB(255, 255, 255)
+                            bs.Thickness = 1
+                            bs.Transparency = 0.7
+                            table.insert(radialItems, {
+                                btn = b,
+                                color = d.color,
+                                key = d.key,
+                                fn = d.fn,
+                                center = c + Vector2.new(dx, dy)
+                            })
+                        end
+                    end
+
+                    local function updateRadialHover(ptr)
+                        for _, it in ipairs(radialItems) do
+                            local near = (ptr - it.center).Magnitude <= 30
+                            it.btn.Size = UDim2.new(0, near and 56 or 48, 0, near and 56 or 48)
+                            local lit = near or (it.key and _G.SST and _G.SST[it.key])
+                            it.btn.BackgroundColor3 = lit and it.color or it.color:Lerp(Color3.new(0, 0, 0), 0.5)
+                        end
+                    end
+
+                    local function finishRadial(ptr)
+                        local hit = nil
+                        for _, it in ipairs(radialItems) do
+                            if (ptr - it.center).Magnitude <= 32 then
+                                hit = it
+                                break
+                            end
+                        end
+                        closeRadial()
+                        if hit then
+                            if hit.key then
+                                toggleMiniSetting(hit.key)
+                            elseif hit.fn then
+                                hit.fn()
+                            end
+                        end
+                    end
+
+                    local function pressStart(pos)
+                        pressed = true
+                        dragging = false
+                        longPressDone = false
                         pressAt = os.clock()
+                        startPointer = pos
+                        lastPointer = pos
+                        startBtnPos = restoreBtn.Position
                         scaleMini(40)
-                    end)
-                    restoreBtn.MouseButton1Up:Connect(function()
+                        task.spawn(function()
+                            task.wait(0.5)
+                            if pressed and not dragging and not longPressDone and restoreBtn and restoreBtn.Parent then
+                                longPressDone = true
+                                openRadial()
+                                lastPointer = startPointer
+                                updateRadialHover(lastPointer)
+                            end
+                        end)
+                    end
+
+                    local function pressMove(pos)
+                        if not pressed then return end
+                        lastPointer = pos
+                        if radialOpen then
+                            updateRadialHover(pos)
+                            return
+                        end
+                        if not longPressDone then
+                            local delta = pos - startPointer
+                            if delta.Magnitude > 8 then
+                                dragging = true
+                                restoreBtn.Position = UDim2.new(
+                                    startBtnPos.X.Scale, startBtnPos.X.Offset + delta.X,
+                                    startBtnPos.Y.Scale, startBtnPos.Y.Offset + delta.Y
+                                )
+                            end
+                        end
+                    end
+
+                    local function pressEnd()
+                        if not pressed then return end
+                        pressed = false
+                        local wasRadial = radialOpen
+                        local wasLong = longPressDone
+                        local wasDrag = dragging
                         local held = pressAt > 0 and (os.clock() - pressAt) or 0
                         pressAt = 0
-                        if held >= 0.5 then
-                            -- โยกแรงขึ้นตอนเปิดเมนูลัด
-                            TweenService:Create(restoreBtn, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                                Rotation = 14
-                            }):Play()
-                            task.delay(0.14, function()
-                                if restoreBtn and restoreBtn.Parent then
-                                    TweenService:Create(restoreBtn, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                                        Rotation = 0
-                                    }):Play()
-                                end
-                            end)
-                            openMiniQuickMenu()
+                        longPressDone = false
+                        dragging = false
+                        if wasRadial then
+                            finishRadial(lastPointer)
+                            scaleMini(baseSize)
+                        elseif wasLong or wasDrag or held >= 0.5 then
+                            closeRadial()
+                            scaleMini(baseSize)
                         elseif docked then
                             -- ปุ่มหดอยู่ที่ขอบจอ แตะครั้งแรก = เด้งกลับ
                             setDocked(false)
@@ -756,6 +998,29 @@ function Update:AddWindow(hubName, logo, keybind)
                             scaleMini(hovered and 50 or baseSize)
                             showMiniBubble()
                             toggleRestore()
+                        end
+                    end
+
+                    UserInputService.InputBegan:Connect(function(input, gp)
+                        if not restoreBtn or not restoreBtn.Parent then return end
+                        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+                        local p = Vector2.new(input.Position.X, input.Position.Y)
+                        local ap = restoreBtn.AbsolutePosition
+                        local sz = restoreBtn.AbsoluteSize
+                        if p.X >= ap.X and p.X <= ap.X + sz.X and p.Y >= ap.Y and p.Y <= ap.Y + sz.Y then
+                            pressStart(p)
+                        end
+                    end)
+                    UserInputService.InputChanged:Connect(function(input, gp)
+                        if not pressed then return end
+                        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+                        pressMove(Vector2.new(input.Position.X, input.Position.Y))
+                    end)
+                    UserInputService.InputEnded:Connect(function(input, gp)
+                        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+                        if pressed then
+                            pressMove(Vector2.new(input.Position.X, input.Position.Y))
+                            pressEnd()
                         end
                     end)
                 end)
