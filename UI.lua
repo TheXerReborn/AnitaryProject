@@ -434,33 +434,73 @@ function Update:AddWindow(hubName, logo, keybind)
                             closeIslandMenu()
                             return
                         end
-                        local row = Instance.new("Frame", pill)
-                        row.Name = "IslandRoundMenu"
-                        row.AnchorPoint = Vector2.new(0.5, 0)
-                        row.Position = UDim2.new(0.5, 0, 0, 40)
-                        row.Size = UDim2.new(0, 336, 0, 40)
-                        row.BackgroundTransparency = 1
-                        row.ZIndex = 10002
-                        local layout = Instance.new("UIListLayout", row)
-                        layout.FillDirection = Enum.FillDirection.Horizontal
-                        layout.Padding = UDim.new(0, 4)
-                        layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-                        islandMenu = row
+                        local dock = Instance.new("Frame", pill)
+                        dock.Name = "IslandRoundMenu"
+                        dock.AnchorPoint = Vector2.new(0.5, 0)
+                        dock.Position = UDim2.new(0.5, 0, 0, 28)
+                        dock.Size = UDim2.new(0, 372, 0, 48)
+                        dock.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+                        dock.BackgroundTransparency = 0.1
+                        dock.ZIndex = 10002
+                        Instance.new("UICorner", dock).CornerRadius = UDim.new(1, 0)
+                        local dockGrad = Instance.new("UIGradient", dock)
+                        dockGrad.Rotation = 90
+                        dockGrad.Color = ColorSequence.new(Color3.fromRGB(36, 36, 44), Color3.fromRGB(13, 13, 17))
+                        local dockStroke = Instance.new("UIStroke", dock)
+                        dockStroke.Color = Color3.fromRGB(255, 255, 255)
+                        dockStroke.Thickness = 1
+                        dockStroke.Transparency = 0.82
+                        local dockLayout = Instance.new("UIListLayout", dock)
+                        dockLayout.FillDirection = Enum.FillDirection.Horizontal
+                        dockLayout.Padding = UDim.new(0, 4)
+                        dockLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+                        dockLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+                        islandMenu = dock
+                        TweenService:Create(dock, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                            Position = UDim2.new(0.5, 0, 0, 40)
+                        }):Play()
+                        local itemIndex = 0
                         local function addRound(text, color, onClick, key)
-                            local b = Instance.new("TextButton", row)
-                            b.Size = UDim2.new(0, 38, 0, 38)
-                            b.BackgroundColor3 = key and color:Lerp(Color3.new(0, 0, 0), 0.55) or color
-                            b.Text = text
-                            b.Font = Enum.Font.GothamBold
-                            b.TextColor3 = Color3.fromRGB(255, 255, 255)
-                            b.TextSize = 9
+                            itemIndex = itemIndex + 1
+                            local b = Instance.new("TextButton", dock)
+                            b.LayoutOrder = itemIndex
+                            b.Size = UDim2.new(0, 0, 0, 0)
+                            b.BackgroundColor3 = key and color:Lerp(Color3.fromRGB(36, 36, 44), 0.6) or color
+                            b.Text = ""
+                            b.AutoButtonColor = false
                             b.ZIndex = 10003
                             Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
+                            local grad = Instance.new("UIGradient", b)
+                            grad.Rotation = 90
+                            grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.76, 0.76, 0.76))
                             local st2 = Instance.new("UIStroke", b)
                             st2.Color = Color3.fromRGB(255, 255, 255)
                             st2.Thickness = 1
-                            st2.Transparency = 0.75
+                            st2.Transparency = 0.78
+                            local lbl = Instance.new("TextLabel", b)
+                            lbl.Size = UDim2.new(1, 0, 1, 0)
+                            lbl.BackgroundTransparency = 1
+                            lbl.Text = text
+                            lbl.Font = Enum.Font.GothamBold
+                            lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+                            lbl.TextSize = 9
+                            lbl.ZIndex = 10004
+                            b.MouseEnter:Connect(function()
+                                TweenService:Create(b, TweenInfo.new(0.12), { Size = UDim2.new(0, 42, 0, 42) }):Play()
+                                st2.Transparency = 0.2
+                            end)
+                            b.MouseLeave:Connect(function()
+                                TweenService:Create(b, TweenInfo.new(0.12), { Size = UDim2.new(0, 38, 0, 38) }):Play()
+                                st2.Transparency = 0.78
+                            end)
                             b.MouseButton1Click:Connect(onClick)
+                            task.delay((itemIndex - 1) * 0.025, function()
+                                if b and b.Parent then
+                                    TweenService:Create(b, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                                        Size = UDim2.new(0, 38, 0, 38)
+                                    }):Play()
+                                end
+                            end)
                             if key then
                                 table.insert(islandMenuBtns, { btn = b, color = color, key = key })
                             end
@@ -815,6 +855,7 @@ function Update:AddWindow(hubName, logo, keybind)
 
                     -- กดค้าง = วงกลมรอบปุ่ม ลากนิ้วไปวางบนวงกลมเพื่อเปิด/ปิดฟีเจอร์
                     local radialMenu = nil
+                    local radialHint = nil
                     local radialItems = {}
                     local radialOpen = false
                     local pressed = false
@@ -828,6 +869,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     local function closeRadial()
                         radialOpen = false
                         radialItems = {}
+                        radialHint = nil
                         if radialMenu and radialMenu.Parent then radialMenu:Destroy() end
                         radialMenu = nil
                     end
@@ -845,25 +887,55 @@ function Update:AddWindow(hubName, logo, keybind)
                         ring.Name = "MiniRadial"
                         ring.AnchorPoint = Vector2.new(0.5, 0.5)
                         ring.Position = UDim2.new(0, c.X, 0, c.Y)
-                        ring.Size = UDim2.new(0, 196, 0, 196)
-                        ring.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
-                        ring.BackgroundTransparency = 0.45
+                        ring.Size = UDim2.new(0, 16, 0, 16)
+                        ring.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
+                        ring.BackgroundTransparency = 0.18
                         ring.ZIndex = 10001
                         Instance.new("UICorner", ring).CornerRadius = UDim.new(1, 0)
+                        local fill = Instance.new("UIGradient", ring)
+                        fill.Rotation = 90
+                        fill.Color = ColorSequence.new(Color3.fromRGB(38, 38, 48), Color3.fromRGB(12, 12, 16))
                         local ringStroke = Instance.new("UIStroke", ring)
-                        ringStroke.Color = Color3.fromRGB(255, 204, 0)
+                        ringStroke.Color = Color3.fromRGB(255, 204, 64)
                         ringStroke.Thickness = 1.5
-                        ringStroke.Transparency = 0.35
+                        ringStroke.Transparency = 0.2
+                        TweenService:Create(ring, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                            Size = UDim2.new(0, 214, 0, 214)
+                        }):Play()
+                        local inner = Instance.new("Frame", ring)
+                        inner.Name = "InnerRing"
+                        inner.AnchorPoint = Vector2.new(0.5, 0.5)
+                        inner.Position = UDim2.new(0.5, 0, 0.5, 0)
+                        inner.Size = UDim2.new(0, 108, 0, 108)
+                        inner.BackgroundTransparency = 1
+                        inner.ZIndex = 10001
+                        Instance.new("UICorner", inner).CornerRadius = UDim.new(1, 0)
+                        local innerStroke = Instance.new("UIStroke", inner)
+                        innerStroke.Color = Color3.fromRGB(255, 255, 255)
+                        innerStroke.Thickness = 1
+                        innerStroke.Transparency = 0.86
+                        local hint = Instance.new("TextLabel", ring)
+                        hint.AnchorPoint = Vector2.new(0.5, 0.5)
+                        hint.Position = UDim2.new(0.5, 0, 0.5, 0)
+                        hint.Size = UDim2.new(0, 96, 0, 40)
+                        hint.BackgroundTransparency = 1
+                        hint.Text = "ลากมาวาง\nบนปุ่ม"
+                        hint.Font = Enum.Font.Gotham
+                        hint.TextColor3 = Color3.fromRGB(200, 200, 212)
+                        hint.TextSize = 10
+                        hint.TextWrapped = true
+                        hint.ZIndex = 10002
+                        radialHint = hint
                         radialMenu = ring
                         local defs = {
-                            { text = "Farm", color = Color3.fromRGB(0, 145, 90), key = "Auto_Farm_Level" },
-                            { text = "Atk", color = Color3.fromRGB(0, 110, 170), key = "Auto_Attack" },
-                            { text = "Bring", color = Color3.fromRGB(110, 75, 190), key = "Bring_Mob" },
-                            { text = "Chest", color = Color3.fromRGB(185, 130, 0), key = "Auto_Chest" },
-                            { text = "Island", color = Color3.fromRGB(0, 130, 140), fn = function()
+                            { text = "Farm", color = Color3.fromRGB(0, 160, 100), key = "Auto_Farm_Level" },
+                            { text = "Atk", color = Color3.fromRGB(0, 120, 185), key = "Auto_Attack" },
+                            { text = "Bring", color = Color3.fromRGB(120, 80, 200), key = "Bring_Mob" },
+                            { text = "Chest", color = Color3.fromRGB(200, 145, 0), key = "Auto_Chest" },
+                            { text = "Island", color = Color3.fromRGB(0, 140, 155), fn = function()
                                 if _G.HubTeleportIsland then _G.HubTeleportIsland() end
                             end },
-                            { text = "Stop", color = Color3.fromRGB(185, 50, 50), fn = function()
+                            { text = "Stop", color = Color3.fromRGB(200, 60, 60), fn = function()
                                 if _G.SST then
                                     _G.SST.Auto_Farm_Level = false
                                     _G.SST.Auto_Farm_Material = false
@@ -879,41 +951,67 @@ function Update:AddWindow(hubName, logo, keybind)
                         local n = #defs
                         for i, d in ipairs(defs) do
                             local ang = -math.pi / 2 + (i - 1) * (2 * math.pi / n)
-                            local dx = math.cos(ang) * 78
-                            local dy = math.sin(ang) * 78
+                            local dx = math.cos(ang) * 84
+                            local dy = math.sin(ang) * 84
                             local b = Instance.new("TextButton", ring)
                             b.AnchorPoint = Vector2.new(0.5, 0.5)
                             b.Position = UDim2.new(0.5, dx, 0.5, dy)
-                            b.Size = UDim2.new(0, 48, 0, 48)
+                            b.Size = UDim2.new(0, 0, 0, 0)
                             local on = d.key and _G.SST and _G.SST[d.key]
-                            b.BackgroundColor3 = on and d.color or d.color:Lerp(Color3.new(0, 0, 0), 0.5)
-                            b.Text = d.text
-                            b.Font = Enum.Font.GothamBold
-                            b.TextColor3 = Color3.fromRGB(255, 255, 255)
-                            b.TextSize = 10
+                            b.BackgroundColor3 = on and d.color or d.color:Lerp(Color3.fromRGB(36, 36, 44), 0.6)
+                            b.Text = ""
                             b.AutoButtonColor = false
                             b.ZIndex = 10002
                             Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
+                            local bg = Instance.new("UIGradient", b)
+                            bg.Rotation = 90
+                            bg.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.76, 0.76, 0.76))
                             local bs = Instance.new("UIStroke", b)
                             bs.Color = Color3.fromRGB(255, 255, 255)
                             bs.Thickness = 1
-                            bs.Transparency = 0.7
+                            bs.Transparency = 0.78
+                            local lbl = Instance.new("TextLabel", b)
+                            lbl.Size = UDim2.new(1, 0, 1, 0)
+                            lbl.BackgroundTransparency = 1
+                            lbl.Text = d.text
+                            lbl.Font = Enum.Font.GothamBold
+                            lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+                            lbl.TextSize = 10
+                            lbl.ZIndex = 10003
                             table.insert(radialItems, {
                                 btn = b,
+                                stroke = bs,
                                 color = d.color,
                                 key = d.key,
                                 fn = d.fn,
+                                name = d.text,
                                 center = c + Vector2.new(dx, dy)
                             })
+                            task.delay(0.03 + (i - 1) * 0.025, function()
+                                if b and b.Parent then
+                                    TweenService:Create(b, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                                        Size = UDim2.new(0, 48, 0, 48)
+                                    }):Play()
+                                end
+                            end)
                         end
                     end
 
                     local function updateRadialHover(ptr)
+                        local hoveredName = nil
                         for _, it in ipairs(radialItems) do
                             local near = (ptr - it.center).Magnitude <= 30
-                            it.btn.Size = UDim2.new(0, near and 56 or 48, 0, near and 56 or 48)
-                            local lit = near or (it.key and _G.SST and _G.SST[it.key])
-                            it.btn.BackgroundColor3 = lit and it.color or it.color:Lerp(Color3.new(0, 0, 0), 0.5)
+                            if near then hoveredName = it.name end
+                            local on = it.key and _G.SST and _G.SST[it.key]
+                            local bright = near or on
+                            it.btn.BackgroundColor3 = bright and it.color or it.color:Lerp(Color3.fromRGB(36, 36, 44), 0.6)
+                            it.stroke.Transparency = near and 0 or (on and 0.45 or 0.78)
+                            TweenService:Create(it.btn, TweenInfo.new(0.12), {
+                                Size = UDim2.new(0, near and 58 or 48, 0, near and 58 or 48)
+                            }):Play()
+                        end
+                        if radialHint then
+                            radialHint.Text = hoveredName and ("ปล่อย: " .. hoveredName) or "ลากมาวาง\nบนปุ่ม"
                         end
                     end
 
