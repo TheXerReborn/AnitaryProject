@@ -30,6 +30,7 @@ local SwordList     = Core.SwordList
 local SpinFruit     = Core.SpinFruit
 local SetWalkSpeed  = Core.SetWalkSpeed
 local SetJumpPower  = Core.SetJumpPower
+local Old           = Core.Old
 
 -- ================================================================
 -- BUILD INTERFACE
@@ -120,6 +121,11 @@ end)
 
 MS:AddToggleR("Auto Attack", _G.SST.Auto_Attack, function(vu)
     _G.SST.Auto_Attack = vu
+    SS()
+end)
+
+MS:AddToggleR("Gun Attack", _G.SST.Gun_Attack, function(vu)
+    _G.SST.Gun_Attack = vu
     SS()
 end)
 
@@ -301,6 +307,23 @@ TR:AddToggleR("Auto Collect Fruit", _G.SST.Auto_Collect_Fruit, function(v)
     if not v then StopTween() end
 end)
 
+TR:AddSeperatorL("Teleport World")
+TR:AddButtonL("World 1", function() Old.TravelWorld(1) end)
+TR:AddButtonL("World 2", function() Old.TravelWorld(2) end)
+TR:AddButtonL("World 3", function() Old.TravelWorld(3) end)
+
+TR:AddSeperatorL("Special TP")
+TR:AddButtonL("TP To Lab", function() Old.TpLab() end)
+TR:AddButtonL("TP To Awaken Room", function() Old.TpAwakenRoom() end)
+TR:AddButtonL("TP To Next Island", function() Old.TpNextIsland() end)
+
+TR:AddSeperatorR("Fruit Spawn")
+TR:AddToggleR("TP To Fruit Spawn", _G.SST.Tp_Fruit_Spawn, function(v)
+    _G.SST.Tp_Fruit_Spawn = v
+    SS()
+    if not v then StopTween() end
+end)
+
 -- ----------------------------------------------------------------
 -- TAB 4: FRUIT & SHOP
 -- ----------------------------------------------------------------
@@ -313,6 +336,84 @@ FS:AddToggleL("Auto Store Fruit", _G.SST.Auto_Store_Fruit, function(vu)
     _G.SST.Auto_Store_Fruit = vu
     SS()
 end)
+
+-- ร้านค้า (โค้ดเก่า ReBornXer Hub): บันทึกผ่าน CommF_
+local function ShopBuy(label, ...)
+    local args = table.pack(...)
+    return function()
+        Old.CommF(table.unpack(args, 1, args.n))
+        HubUI:Notify("Shop", "ส่งคำขอซื้อ: " .. label, 1.5)
+    end
+end
+
+FS:AddSeperatorL("Abilities")
+FS:AddButtonL("Buy Geppo", ShopBuy("Geppo", "BuyHaki", "Geppo"))
+FS:AddButtonL("Buy Buso Haki", ShopBuy("Buso Haki", "BuyHaki", "Buso"))
+FS:AddButtonL("Buy Soru", ShopBuy("Soru", "BuyHaki", "Soru"))
+FS:AddButtonL("Buy Observation (Ken) Haki", ShopBuy("Ken Haki", "KenTalk", "Buy"))
+
+FS:AddSeperatorL("Fighting Style")
+FS:AddButtonL("Buy Black Leg", ShopBuy("Black Leg", "BuyBlackLeg"))
+FS:AddButtonL("Buy Electro", ShopBuy("Electro", "BuyElectro"))
+FS:AddButtonL("Buy Fishman Karate", ShopBuy("Fishman Karate", "BuyFishmanKarate"))
+FS:AddButtonL("Buy Dragon Claw", function()
+    Old.CommF("BlackbeardReward", "DragonClaw", "1")
+    Old.CommF("BlackbeardReward", "DragonClaw", "2")
+    HubUI:Notify("Shop", "ส่งคำขอซื้อ: Dragon Claw", 1.5)
+end)
+FS:AddButtonL("Buy Superhuman", ShopBuy("Superhuman", "BuySuperhuman"))
+FS:AddButtonL("Buy Death Step", ShopBuy("Death Step", "BuyDeathStep"))
+FS:AddButtonL("Buy Sharkman Karate", function()
+    Old.CommF("BuySharkmanKarate", true)
+    Old.CommF("BuySharkmanKarate")
+    HubUI:Notify("Shop", "ส่งคำขอซื้อ: Sharkman Karate", 1.5)
+end)
+FS:AddButtonL("Buy Electric Claw", ShopBuy("Electric Claw", "BuyElectricClaw"))
+FS:AddButtonL("Buy Dragon Talon", ShopBuy("Dragon Talon", "BuyDragonTalon"))
+FS:AddButtonL("Buy God Human", ShopBuy("God Human", "BuyGodhuman"))
+
+FS:AddSeperatorL("Accessory")
+FS:AddButtonL("Tomoe Ring", ShopBuy("Tomoe Ring", "BuyItem", "Tomoe Ring"))
+FS:AddButtonL("Black Cape", ShopBuy("Black Cape", "BuyItem", "Black Cape"))
+FS:AddButtonL("Swordsman Hat", ShopBuy("Swordsman Hat", "BuyItem", "Swordsman Hat"))
+
+FS:AddSeperatorL("Sword")
+FS:AddButtonL("Cutlass", ShopBuy("Cutlass", "BuyItem", "Cutlass"))
+FS:AddButtonL("Katana", ShopBuy("Katana", "BuyItem", "Katana"))
+FS:AddButtonL("Iron Mace", ShopBuy("Iron Mace", "BuyItem", "Iron Mace"))
+FS:AddButtonL("Duel Katana", ShopBuy("Duel Katana", "BuyItem", "Duel Katana"))
+FS:AddButtonL("Triple Katana", ShopBuy("Triple Katana", "BuyItem", "Triple Katana"))
+FS:AddButtonL("Pipe", ShopBuy("Pipe", "BuyItem", "Pipe"))
+FS:AddButtonL("Dual-Headed Blade", ShopBuy("Dual-Headed Blade", "BuyItem", "Dual-Headed Blade"))
+FS:AddButtonL("Bisento", ShopBuy("Bisento", "BuyItem", "Bisento"))
+FS:AddButtonL("Soul Cane", ShopBuy("Soul Cane", "BuyItem", "Soul Cane"))
+
+FS:AddSeperatorL("Gun")
+FS:AddButtonL("Slingshot", ShopBuy("Slingshot", "BuyItem", "Slingshot"))
+FS:AddButtonL("Musket", ShopBuy("Musket", "BuyItem", "Musket"))
+FS:AddButtonL("Flintlock", ShopBuy("Flintlock", "BuyItem", "Flintlock"))
+FS:AddButtonL("Refined Flintlock", ShopBuy("Refined Flintlock", "BuyItem", "Refined Flintlock"))
+FS:AddButtonL("Cannon", ShopBuy("Cannon", "BuyItem", "Cannon"))
+FS:AddButtonL("Kabucha", function()
+    Old.CommF("BlackbeardReward", "Slingshot", "1")
+    Old.CommF("BlackbeardReward", "Slingshot", "2")
+    HubUI:Notify("Shop", "ส่งคำขอซื้อ: Kabucha", 1.5)
+end)
+
+FS:AddSeperatorR("Fragments & Race")
+FS:AddButtonR("Buy Refund Stat", function()
+    Old.CommF("BlackbeardReward", "Refund", "1")
+    Old.CommF("BlackbeardReward", "Refund", "2")
+    HubUI:Notify("Shop", "ส่งคำขอ: Refund Stat", 1.5)
+end)
+FS:AddButtonR("Buy Random Race", ShopBuy("Random Race", "BlackbeardReward", "Reroll", "2"))
+FS:AddButtonR("Ghoul", function()
+    Old.CommF("Ectoplasm", "Change", 4)
+    Old.CommF("Ectoplasm", "BuyCheck", 4)
+    HubUI:Notify("Shop", "ส่งคำขอ: Ghoul", 1.5)
+end)
+FS:AddButtonR("Cyborg", ShopBuy("Cyborg", "CyborgTrainer", "Buy"))
+FS:AddButtonR("Buy Surprise (Bones)", ShopBuy("Surprise (Bones)", "Bones", "Buy", 1, 1))
 
 -- ----------------------------------------------------------------
 -- TAB 5: PLAYER - MISC
@@ -356,6 +457,118 @@ end)
 PM:AddToggleL("Auto Observation Haki", _G.SST.Auto_Ken, function(v)
     _G.SST.Auto_Ken = v
     SS()
+end)
+
+-- ================================================================
+-- ฟีเจอร์จากโค้ดเก่า (ReBornXer Hub / BFTest)
+-- ================================================================
+PM:AddSeperatorL("Graphic (Old)")
+PM:AddToggleL("Remove Effect", _G.SST.Remove_Effect, function(v)
+    _G.SST.Remove_Effect = v
+    SS()
+end)
+PM:AddToggleL("Black Screen", _G.SST.Black_Screen, function(v)
+    _G.SST.Black_Screen = v
+    SS()
+    Old.ApplyBlackScreen(v)
+end)
+PM:AddToggleL("Full Bright Mode", _G.SST.Full_Bright, function(v)
+    _G.SST.Full_Bright = v
+    SS()
+    Old.ApplyFullBright(v)
+end)
+PM:AddToggleL("Remove Fog", _G.SST.Remove_Fog, function(v)
+    _G.SST.Remove_Fog = v
+    SS()
+end)
+PM:AddToggleL("Walk in Water", _G.SST.Walk_Water, function(v)
+    _G.SST.Walk_Water = v
+    SS()
+    Old.SetWalkWater(v)
+end)
+PM:AddButtonL("FPS Boost", function()
+    Old.FPSBoost()
+    HubUI:Notify("FPS Boost", "ลดกราฟิกเพื่อเพิ่ม FPS แล้ว", 1.8)
+end)
+PM:AddToggleL("Unlock FPS", _G.SST.Unlock_FPS, function(v)
+    _G.SST.Unlock_FPS = v
+    SS()
+end)
+PM:AddSliderL("FPS Cap", 0, 240, _G.SST.FPS_Cap or 60, function(v)
+    _G.SST.FPS_Cap = v
+    SS()
+end)
+PM:AddButtonL("Max Zoom", function()
+    Old.MaxZoom()
+    HubUI:Notify("Zoom", "ตั้งระยะซูมสูงสุดแล้ว", 1.5)
+end)
+
+PM:AddSeperatorR("Player Tools (Old)")
+PM:AddToggleR("Fly (WASD / Space ขึ้น)", _G.SST.Fly, function(v)
+    _G.SST.Fly = v
+    SS()
+end)
+PM:AddToggleR("Highlight Mode (ซ่อน HUD)", _G.SST.Highlight_Mode, function(v)
+    _G.SST.Highlight_Mode = v
+    SS()
+    Old.ApplyHighlightMode(v)
+end)
+PM:AddButtonR("Invisible", function()
+    Old.Invisible()
+    HubUI:Notify("Invisible", "ลบ LowerTorso แล้ว (เหมือนโค้ดเก่า)", 1.8)
+end)
+PM:AddButtonR("Click TP Tool", function()
+    Old.ClickTPTool()
+    HubUI:Notify("Click TP", "เพิ่ม Tool \"Click To Tp\" ในกระเป๋าแล้ว", 1.8)
+end)
+PM:AddButtonR("Remove Rocks", function()
+    Old.RemoveRocks()
+    HubUI:Notify("Remove Rocks", "ลบ Rocks แล้ว (ถ้ามี)", 1.5)
+end)
+
+PM:AddSeperatorL("Open UI (Old)")
+PM:AddButtonL("Open Devil Shop", function() Old.OpenUI("DevilShop") end)
+PM:AddButtonL("Open Inventory", function() Old.OpenUI("Inventory") end)
+PM:AddButtonL("Open Inventory Fruit", function() Old.OpenUI("FruitInventory") end)
+PM:AddButtonL("Open Colors Haki", function() Old.OpenUI("Colors") end)
+PM:AddButtonL("Open Upgrade Item Gun", function() Old.OpenUI("Craft") end)
+PM:AddButtonL("Open Party Shop", function() Old.OpenUI("PartyShop") end)
+
+PM:AddSeperatorR("Team & Haki State (Old)")
+PM:AddButtonR("Join Pirates Team", function()
+    Old.CommF("SetTeam", "Pirates")
+    HubUI:Notify("Team", "ส่งคำขอเข้าทีม Pirates", 1.5)
+end)
+PM:AddButtonR("Join Marines Team", function()
+    Old.CommF("SetTeam", "Marines")
+    HubUI:Notify("Team", "ส่งคำขอเข้าทีม Marines", 1.5)
+end)
+PM:AddDropdownR("Select Haki State", {"State 0", "State 1", "State 2", "State 3", "State 4", "State 5"}, _G.SST.Select_Haki_State, function(v)
+    _G.SST.Select_Haki_State = v
+    SS()
+end)
+PM:AddButtonR("Change Buso Haki State", function()
+    local stage = tonumber(string.match(tostring(_G.SST.Select_Haki_State or ""), "%d+%")) or 0
+    Old.CommF("ChangeBusoStage", stage)
+    HubUI:Notify("Haki", "เปลี่ยน Buso เป็น State " .. stage, 1.5)
+end)
+
+PM:AddSeperatorL("Codes (Old)")
+PM:AddButtonL("Redeem All Codes", function()
+    Old.RedeemAllCodes()
+    HubUI:Notify("Codes", "ส่งโค้ดทั้งหมดแล้ว", 2)
+end)
+PM:AddDropdownL("Select Code", Old.CODE_LIST, _G.SST.Select_Code, function(v)
+    _G.SST.Select_Code = v
+    SS()
+end)
+PM:AddButtonL("Redeem Code", function()
+    if _G.SST.Select_Code and _G.SST.Select_Code ~= "" then
+        Old.RedeemCode(_G.SST.Select_Code)
+        HubUI:Notify("Codes", "ส่งโค้ด: " .. tostring(_G.SST.Select_Code), 1.8)
+    else
+        HubUI:Notify("Codes", "กรุณาเลือกโค้ดก่อน", 2)
+    end
 end)
 
 PM:AddSeperatorR("Server Utilities")

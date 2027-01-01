@@ -101,6 +101,20 @@ local defaultSettings = {
     UI_Width                    = 600,
     UI_Height                   = 400,
     UI_Transparency             = 0,
+    -- ฟีเจอร์จากโค้ดเก่า (ReBornXer Hub)
+    Remove_Effect               = false,
+    Black_Screen                = false,
+    Fly                         = false,
+    Full_Bright                 = false,
+    Remove_Fog                  = false,
+    Walk_Water                  = false,
+    Unlock_FPS                  = false,
+    FPS_Cap                     = 60,
+    Highlight_Mode              = false,
+    Gun_Attack                  = false,
+    Tp_Fruit_Spawn              = false,
+    Select_Code                 = "",
+    Select_Haki_State           = "State 0",
 }
 
 _G.SST = defaultSettings
@@ -1792,7 +1806,465 @@ task.spawn(function()
     end
 end)
 
+-- ================================================================
+-- [PART 9] FEATURES FROM OLD SCRIPT (ReBornXer Hub / BFTest)
+-- ================================================================
+
+-- ยิงคำสั่งไปยัง Remote CommF_ (ร้านค้า / ทีม / โค้ด / เปลี่ยนสถานะฮาคิ)
+local function CommF(...)
+    local args = table.pack(...)
+    local ok, res = pcall(function()
+        return ReplicatedStorage.Remotes.CommF_:InvokeServer(table.unpack(args, 1, args.n))
+    end)
+    return ok and res or nil
+end
+
+-- ---- Remove Effect: ลบ FX ใน ReplicatedStorage ชั่วคราว ----
+local originalFX = nil
+task.spawn(function()
+    while task.wait() do
+        pcall(function()
+            if _G.SST.Remove_Effect then
+                local fx = ReplicatedStorage:FindFirstChild("FX")
+                if fx then
+                    originalFX = fx:Clone()
+                    fx:Destroy()
+                end
+            elseif not ReplicatedStorage:FindFirstChild("FX") and originalFX then
+                originalFX.Parent = ReplicatedStorage
+                originalFX = nil
+            end
+        end)
+    end
+end)
+
+-- ---- Black Screen ----
+local function SetBlackScreen(enable)
+    local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+    local old = playerGui:FindFirstChild("OldBlackScreen")
+    if not enable then
+        if old then old:Destroy() end
+        return
+    end
+    if old then return end
+    local gui = Instance.new("ScreenGui", playerGui)
+    gui.Name = "OldBlackScreen"
+    gui.DisplayOrder = -727
+    local f = Instance.new("Frame", gui)
+    f.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    f.Size = UDim2.new(0, 72727, 0, 72727)
+    f.Position = UDim2.new(0, 0, -5, 0)
+end
+
+local function ApplyBlackScreen(enable)
+    pcall(function() RunService:Set3dRenderingEnabled(not enable) end)
+    SetBlackScreen(enable)
+end
+
+-- ลบเอฟเฟคตี/ดาเมจ ตอนเปิด Black Screen (เหมือนโค้ดเก่า)
+task.spawn(function()
+    while task.wait(0.2) do
+        if _G.SST.Black_Screen then
+            pcall(function()
+                local origin = workspace:FindFirstChild("_WorldOrigin")
+                if origin then
+                    for _, v in ipairs(origin:GetChildren()) do
+                        if v.Name == "CurvedRing" or v.Name == "SlashHit" or v.Name == "DamageCounter" or v.Name == "SwordSlash" or v.Name == "SlashTail" then
+                            v:Destroy()
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- ---- Fly (WASD บิน, Space ขึ้น) ----
+local flyPos, flyGyro
+task.spawn(function()
+    while task.wait() do
+        pcall(function()
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if _G.SST.Fly and hrp and hum then
+                if not flyPos or flyPos.Parent ~= hrp then
+                    if flyPos then flyPos:Destroy() end
+                    if flyGyro then flyGyro:Destroy() end
+                    flyPos = Instance.new("BodyPosition", hrp)
+                    flyPos.Name = "FlyBodyPos"
+                    flyPos.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+                    flyPos.Position = hrp.Position
+                    flyGyro = Instance.new("BodyGyro", hrp)
+                    flyGyro.Name = "FlyBodyGyro"
+                    flyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+                    flyGyro.CFrame = hrp.CFrame
+                end
+                hum.PlatformStand = true
+                local cam = workspace.CurrentCamera
+                local dir = Vector3.new(0, 0, 0)
+                if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir = dir - cam.CFrame.LookVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir = dir - cam.CFrame.RightVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
+                if dir.Magnitude > 0 then
+                    flyPos.Position = flyPos.Position + dir.Unit * 2
+                end
+                flyGyro.CFrame = cam.CFrame
+            elseif flyPos then
+                if flyPos then flyPos:Destroy() end
+                if flyGyro then flyGyro:Destroy() end
+                flyPos, flyGyro = nil, nil
+                if hum then hum.PlatformStand = false end
+            end
+        end)
+    end
+end)
+
+-- ---- Full Bright Mode ----
+local oldLighting = nil
+local function ApplyFullBright(enable)
+    local lighting = game:GetService("Lighting")
+    if enable then
+        if not oldLighting then
+            oldLighting = {
+                Ambient = lighting.Ambient,
+                Brightness = lighting.Brightness,
+                ColorShift_Top = lighting.ColorShift_Top,
+                FogEnd = lighting.FogEnd,
+            }
+        end
+    elseif oldLighting then
+        lighting.Ambient = oldLighting.Ambient
+        lighting.Brightness = oldLighting.Brightness
+        lighting.ColorShift_Top = oldLighting.ColorShift_Top
+        lighting.FogEnd = oldLighting.FogEnd
+        oldLighting = nil
+        local char = LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            local pl = hrp:FindFirstChild("OldPointLight")
+            if pl then pl:Destroy() end
+        end
+    end
+end
+
+task.spawn(function()
+    while task.wait(0.2) do
+        pcall(function()
+            if _G.SST.Full_Bright then
+                local lighting = game:GetService("Lighting")
+                lighting.Ambient = Color3.fromRGB(255, 255, 255)
+                lighting.Brightness = 2
+                lighting.OutdoorAmbient = Color3.fromRGB(255, 255, 255)
+                lighting.ColorShift_Bottom = Color3.fromRGB(255, 255, 255)
+                lighting.ColorShift_Top = Color3.fromRGB(255, 255, 255)
+                lighting.FogEnd = 1e6
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if hrp and not hrp:FindFirstChild("OldPointLight") then
+                    local pl = Instance.new("PointLight", hrp)
+                    pl.Name = "OldPointLight"
+                    pl.Brightness = 2
+                    pl.Range = 100
+                    pl.Color = Color3.fromRGB(255, 255, 255)
+                end
+            end
+        end)
+    end
+end)
+
+-- ---- Remove Fog ----
+local removedFogObjects = {}
+task.spawn(function()
+    while task.wait() do
+        pcall(function()
+            local lighting = game:GetService("Lighting")
+            if _G.SST.Remove_Fog then
+                lighting.FogEnd = 1e6
+                local seaTerror = lighting:FindFirstChild("SeaTerrorCC")
+                if seaTerror then
+                    removedFogObjects["SeaTerrorCC"] = seaTerror:Clone()
+                    seaTerror:Destroy()
+                end
+                local layers = lighting:FindFirstChild("LightingLayers")
+                if layers then
+                    for _, v in ipairs(layers:GetChildren()) do
+                        if v.Name == "Atmosphere" or v.Name == "MirageFog" or v.Name == "DarkFog" or v.Name == "PrehistoricFog" or v.Name == "KitsuneFog" then
+                            removedFogObjects[v.Name] = v:Clone()
+                            v:Destroy()
+                        end
+                    end
+                end
+            else
+                lighting.FogEnd = 2500
+                if not lighting:FindFirstChild("SeaTerrorCC") and removedFogObjects["SeaTerrorCC"] then
+                    removedFogObjects["SeaTerrorCC"].Parent = lighting
+                    removedFogObjects["SeaTerrorCC"] = nil
+                end
+                local layers = lighting:FindFirstChild("LightingLayers")
+                if layers then
+                    for name, obj in pairs(removedFogObjects) do
+                        if name ~= "SeaTerrorCC" and not layers:FindFirstChild(name) then
+                            obj.Parent = layers
+                            removedFogObjects[name] = nil
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+-- ---- Walk in Water ----
+local function SetWalkWater(enable)
+    pcall(function()
+        local plane = workspace.Map:FindFirstChild("WaterBase-Plane")
+        if plane then
+            plane.Size = enable and Vector3.new(1000, 114, 1000) or Vector3.new(1000, 80, 1000)
+        end
+    end)
+end
+
+-- ---- FPS Boost ----
+local function FPSBoost()
+    pcall(function()
+        local w = workspace
+        local l = game:GetService("Lighting")
+        local t = w.Terrain
+        if t then
+            t.WaterWaveSize = 0
+            t.WaterWaveSpeed = 0
+            t.WaterReflectance = 0
+            t.WaterTransparency = 0
+        end
+        l.GlobalShadows = false
+        l.FogEnd = 9e9
+        l.Brightness = 0
+        pcall(function() settings().Rendering.QualityLevel = "Level01" end)
+        for _, v in ipairs(game:GetDescendants()) do
+            if v:IsA("Part") or v:IsA("Union") or v:IsA("CornerWedgePart") or v:IsA("TrussPart") then
+                v.Material = Enum.Material.Plastic
+                v.Reflectance = 0
+            elseif v:IsA("Decal") or v:IsA("Texture") then
+                v.Transparency = 1
+            elseif v:IsA("ParticleEmitter") or v:IsA("Trail") then
+                v.Lifetime = NumberRange.new(0)
+            elseif v:IsA("Explosion") then
+                v.BlastPressure = 1
+                v.BlastRadius = 1
+            elseif v:IsA("Fire") or v:IsA("SpotLight") or v:IsA("Smoke") or v:IsA("Sparkles") then
+                v.Enabled = false
+            elseif v:IsA("MeshPart") then
+                v.Material = Enum.Material.Plastic
+                v.Reflectance = 0
+            end
+        end
+        for _, e in ipairs(l:GetChildren()) do
+            if e:IsA("BlurEffect") or e:IsA("SunRaysEffect") or e:IsA("ColorCorrectionEffect") or e:IsA("BloomEffect") or e:IsA("DepthOfFieldEffect") then
+                e.Enabled = false
+            end
+        end
+    end)
+end
+
+-- ---- Unlock FPS ----
+task.spawn(function()
+    while task.wait(1) do
+        if _G.SST.Unlock_FPS then
+            pcall(function()
+                setfpscap(tonumber(_G.SST.FPS_Cap) or 60)
+            end)
+        end
+    end
+end)
+
+-- ---- Max Zoom / Invisible / Click TP Tool / Remove Rocks ----
+local function MaxZoom()
+    pcall(function()
+        LocalPlayer.CameraMaxZoomDistance = 100000
+    end)
+end
+
+local function Invisible()
+    pcall(function()
+        LocalPlayer.Character.LowerTorso:Destroy()
+    end)
+end
+
+local function ClickTPTool()
+    local tool = Instance.new("Tool")
+    tool.RequiresHandle = false
+    tool.Name = "Click To Tp"
+    tool.Activated:Connect(function()
+        local char = LocalPlayer.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if root then
+            local pos = LocalPlayer:GetMouse().Hit.Position + Vector3.new(0, 2.5, 0)
+            root.CFrame = root.CFrame + (pos - root.Position)
+        end
+    end)
+    tool.Parent = LocalPlayer.Backpack
+end
+
+local function RemoveRocks()
+    pcall(function()
+        workspace:FindFirstChild("Rocks"):Destroy()
+    end)
+end
+
+-- ---- Highlight Mode: ซ่อน HUD ของเกม ----
+local HUD_NAMES = {"Beli", "HP", "Energy", "StatsButton", "ShopButton", "Skills", "Level", "MenuButton", "Code", "Settings", "Mute", "CrewButton"}
+local function ApplyHighlightMode(enable)
+    pcall(function()
+        local main = LocalPlayer.PlayerGui:FindFirstChild("Main")
+        if not main then return end
+        for _, name in ipairs(HUD_NAMES) do
+            local el = main:FindFirstChild(name)
+            if el then el.Visible = not enable end
+        end
+    end)
+end
+
+-- ---- เปิดหน้าต่าง UI ของเกม ----
+local function OpenUI(kind)
+    pcall(function()
+        local main = LocalPlayer.PlayerGui.Main
+        if kind == "DevilShop" then
+            CommF("GetFruits")
+            main.FruitShopAndDealer.Root.Shop.Enabled = true
+        elseif kind == "Inventory" then
+            CommF("getInventoryWeapons")
+            main.Inventory.Visible = true
+        elseif kind == "FruitInventory" then
+            CommF("getInventoryFruits")
+            main.FruitInventory.Visible = true
+        elseif kind == "Colors" then
+            CommF("getColors")
+            main.Colors.Visible = true
+        elseif kind == "Craft" then
+            CommF("Backpack", "GetChildren")
+            main.Craft.Visible = true
+        elseif kind == "PartyShop" then
+            CommF("GetStore")
+            main.CelebrationShop.Visible = true
+        end
+    end)
+end
+
+-- ---- Codes ----
+local CODE_LIST = {"KITT_RESET", "Sub2UncleKizaru", "SUB2GAMERROBOT_RESET1", "Sub2OfficialNoobie", "Axiore", "Bluxxy", "Enyu_is_Pro", "JCWK", "KittGaming", "Magicbus", "Starcodeheo", "StrawHatMaine", "Sub2CaptainMaui", "Sub2Daigrock", "Sub2Fer999", "Sub2NoobMaster123", "TantaiGaming", "TheGreatAce", "3BVISITS", "UPD16"}
+
+local function RedeemCode(code)
+    pcall(function()
+        ReplicatedStorage.Remotes.Redeem:InvokeServer(code)
+    end)
+end
+
+local function RedeemAllCodes()
+    for _, code in ipairs(CODE_LIST) do
+        RedeemCode(code)
+    end
+end
+
+-- ---- Teleport World / พิเศษ ----
+local function TravelWorld(n)
+    if n == 1 then CommF("TravelMain")
+    elseif n == 2 then CommF("TravelDressrosa")
+    elseif n == 3 then CommF("TravelZou") end
+end
+
+local function TpLab()
+    if World2 then Tween(CFrame.new(-6438.73535, 250.645355, -4501.50684))
+    elseif World3 then Tween(CFrame.new(-5017.40869, 314.844055, -2823.0127)) end
+end
+
+local function TpAwakenRoom()
+    if World2 then Tween(CFrame.new(266.227783, 1.39509034, 1857.00732))
+    elseif World3 then Tween(CFrame.new(-11571.440429688, 49.172668457031, -7574.7368164062)) end
+end
+
+local function TpNextIsland()
+    local origin = workspace:FindFirstChild("_WorldOrigin")
+    local locs = origin and origin:FindFirstChild("Locations")
+    if not locs then return end
+    for i = 5, 1, -1 do
+        local isl = locs:FindFirstChild("Island " .. i)
+        if isl then
+            Tween(isl.CFrame * CFrame.new(0, 70, 100))
+            return
+        end
+    end
+end
+
+-- ---- TP To Fruit Spawn ----
+task.spawn(function()
+    while task.wait(0.5) do
+        if _G.SST.Tp_Fruit_Spawn then
+            pcall(function()
+                local fruit = workspace:FindFirstChild("Fruit ")
+                local handle = fruit and fruit:FindFirstChild("Handle")
+                if handle then
+                    Tween(CFrame.new(handle.Position))
+                end
+            end)
+        end
+    end
+end)
+
+-- ---- Gun Attack (ยิงปืนใส่มอนทุกตัว + ยิงสุ่ม) ----
+task.spawn(function()
+    while task.wait(0.3) do
+        if _G.SST.Gun_Attack then
+            pcall(function()
+                local shoot = ReplicatedStorage.Modules.Net:FindFirstChild("RE/ShootGunEvent")
+                local enemies = workspace:FindFirstChild("Enemies")
+                if not shoot or not enemies then return end
+                for _, enemy in ipairs(enemies:GetChildren()) do
+                    if enemy:FindFirstChild("HumanoidRootPart") then
+                        local acc = enemy:FindFirstChildOfClass("Accessory")
+                        local targetPart = (acc and acc:FindFirstChild("Handle")) or enemy.HumanoidRootPart
+                        if targetPart then
+                            shoot:FireServer(enemy.HumanoidRootPart.Position, { targetPart })
+                        end
+                    end
+                    if enemy:FindFirstChild("Body") then
+                        for _, ship in ipairs(enemy.Body:GetChildren()) do
+                            shoot:FireServer(ship.Position, { ship })
+                        end
+                    end
+                end
+                local randomCFrame = CFrame.new(math.random(-2000, 2000), math.random(50, 150), math.random(-2000, 2000))
+                shoot:FireServer(randomCFrame, {})
+            end)
+        end
+    end
+end)
+
+local OldFeatures = {
+    CommF = CommF,
+    ApplyBlackScreen = ApplyBlackScreen,
+    ApplyFullBright = ApplyFullBright,
+    ApplyHighlightMode = ApplyHighlightMode,
+    SetWalkWater = SetWalkWater,
+    FPSBoost = FPSBoost,
+    MaxZoom = MaxZoom,
+    Invisible = Invisible,
+    ClickTPTool = ClickTPTool,
+    RemoveRocks = RemoveRocks,
+    OpenUI = OpenUI,
+    CODE_LIST = CODE_LIST,
+    RedeemCode = RedeemCode,
+    RedeemAllCodes = RedeemAllCodes,
+    TravelWorld = TravelWorld,
+    TpLab = TpLab,
+    TpAwakenRoom = TpAwakenRoom,
+    TpNextIsland = TpNextIsland,
+}
+
 return {
+    Old             = OldFeatures,
     -- World Flags
     World1          = World1,
     World2          = World2,
