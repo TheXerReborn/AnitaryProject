@@ -24,6 +24,7 @@ function Update:AddWindow(hubName, logo, keybind)
     IDekhere_Hub.Name = "IDekhere Hub"
     IDekhere_Hub.Parent = CoreGui
     IDekhere_Hub.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    IDekhere_Hub.IgnoreGuiInset = true
 
     local Main = Instance.new("Frame")
     local WindowStrokemain = Instance.new("UIStroke")
@@ -214,24 +215,53 @@ function Update:AddWindow(hubName, logo, keybind)
                     local pill = Instance.new("TextButton", IDekhere_Hub)
                     pill.Name = "RestoreButton"
                     pill.AnchorPoint = Vector2.new(0.5, 0)
-                    pill.Size = UDim2.new(0, 175, 0, 28)
-                    pill.Position = UDim2.new(0.5, 0, 0, 12)
-                    pill.BackgroundColor3 = Color3.fromRGB(12, 12, 14)
-                    pill.Text = (islandStatus ~= "" and ("●  " .. islandStatus) or ("●  " .. hubName))
-                    pill.Font = Enum.Font.Code
-                    pill.TextColor3 = accentColor
-                    pill.TextSize = 12
+                    pill.Size = UDim2.new(0, 185, 0, 28)
+                    pill.Position = UDim2.new(0.5, 0, 0, 6)
+                    pill.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+                    pill.Text = ""
                     pill.AutoButtonColor = false
                     pill.Active = true
                     pill.ZIndex = 9999
 
                     Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+
+                    local grad = Instance.new("UIGradient", pill)
+                    grad.Rotation = 90
+                    grad.Color = ColorSequence.new({
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(32, 32, 38)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 10, 14))
+                    })
+
                     local s = Instance.new("UIStroke", pill)
                     s.Color = accentColor
                     s.Thickness = 1.2
+                    s.Transparency = 0.25
 
-                    TweenService:Create(pill, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                        Size = UDim2.new(0, 210, 0, 32)
+                    local dot = Instance.new("Frame", pill)
+                    dot.Name = "StatusDot"
+                    dot.AnchorPoint = Vector2.new(0, 0.5)
+                    dot.Position = UDim2.new(0, 14, 0.5, 0)
+                    dot.Size = UDim2.new(0, 9, 0, 9)
+                    dot.BackgroundColor3 = accentColor
+                    dot.BorderSizePixel = 0
+                    dot.ZIndex = 10000
+                    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+                    local pLbl = Instance.new("TextLabel", pill)
+                    pLbl.Name = "StatusLabel"
+                    pLbl.BackgroundTransparency = 1
+                    pLbl.Position = UDim2.new(0, 30, 0, 0)
+                    pLbl.Size = UDim2.new(1, -44, 1, 0)
+                    pLbl.Font = Enum.Font.GothamBold
+                    pLbl.Text = (islandStatus ~= "" and islandStatus or hubName)
+                    pLbl.TextColor3 = Color3.fromRGB(245, 245, 250)
+                    pLbl.TextSize = 12
+                    pLbl.TextXAlignment = Enum.TextXAlignment.Left
+                    pLbl.TextTruncate = Enum.TextTruncate.AtEnd
+                    pLbl.ZIndex = 10000
+
+                    TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                        Size = UDim2.new(0, 225, 0, 34)
                     }):Play()
 
                     pill.MouseButton1Click:Connect(toggleRestore)
@@ -345,8 +375,13 @@ function Update:AddWindow(hubName, logo, keybind)
     function uitab:SetIslandStatus(text)
         islandStatus = tostring(text or "")
         local pill = IDekhere_Hub:FindFirstChild("RestoreButton")
-        if pill and pill:IsA("TextButton") then
-            pill.Text = (islandStatus ~= "" and ("●  " .. islandStatus) or ("●  " .. hubName))
+        if pill then
+            local lbl = pill:FindFirstChild("StatusLabel")
+            if lbl and lbl:IsA("TextLabel") then
+                lbl.Text = (islandStatus ~= "" and islandStatus or hubName)
+            elseif pill:IsA("TextButton") then
+                pill.Text = (islandStatus ~= "" and ("●  " .. islandStatus) or ("●  " .. hubName))
+            end
         end
     end
 
@@ -836,15 +871,18 @@ function Update:AddWindow(hubName, logo, keybind)
             label.TextSize = 11
             label.TextXAlignment = Enum.TextXAlignment.Left
 
-            local valLbl = Instance.new("TextLabel", sFrame)
+            local valLbl = Instance.new("TextBox", sFrame)
             valLbl.Size = UDim2.new(0.25, 0, 0, 20)
             valLbl.Position = UDim2.new(0.72, 0, 0, 4)
-            valLbl.BackgroundTransparency = 1
+            valLbl.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+            valLbl.BackgroundTransparency = 0.4
             valLbl.Text = tostring(val)
             valLbl.Font = Enum.Font.Code
-            valLbl.TextColor3 = Color3.fromRGB(0, 255, 255)
+            valLbl.TextColor3 = accentColor
             valLbl.TextSize = 11
-            valLbl.TextXAlignment = Enum.TextXAlignment.Right
+            valLbl.TextXAlignment = Enum.TextXAlignment.Center
+            valLbl.ClearTextOnFocus = false
+            Instance.new("UICorner", valLbl).CornerRadius = UDim.new(0, 4)
 
             local bar = Instance.new("Frame", sFrame)
             bar.Size = UDim2.new(1, -20, 0, 6)
@@ -854,13 +892,26 @@ function Update:AddWindow(hubName, logo, keybind)
 
             local fill = Instance.new("Frame", bar)
             fill.Size = UDim2.new(math.clamp((val - min) / (max - min), 0, 1), 0, 1, 0)
-            fill.BackgroundColor3 = Color3.fromRGB(0, 255, 255)
+            fill.BackgroundColor3 = accentColor
             Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
 
             local btn = Instance.new("TextButton", bar)
             btn.Size = UDim2.new(1, 0, 1, 0)
             btn.BackgroundTransparency = 1
             btn.Text = ""
+
+            valLbl.FocusLost:Connect(function()
+                local num = tonumber(valLbl.Text)
+                if num then
+                    val = math.clamp(math.floor(num), min, max)
+                    local perc = (val - min) / math.max(max - min, 1)
+                    fill.Size = UDim2.new(perc, 0, 1, 0)
+                    valLbl.Text = tostring(val)
+                    if cb then pcall(cb, val) end
+                else
+                    valLbl.Text = tostring(val)
+                end
+            end)
 
             local dragging = false
             btn.InputBegan:Connect(function(input)
@@ -877,10 +928,10 @@ function Update:AddWindow(hubName, logo, keybind)
                 if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
                     local relX = math.clamp(input.Position.X - bar.AbsolutePosition.X, 0, bar.AbsoluteSize.X)
                     local perc = relX / bar.AbsoluteSize.X
-                    local curVal = math.floor(min + (max - min) * perc)
+                    val = math.floor(min + (max - min) * perc)
                     fill.Size = UDim2.new(perc, 0, 1, 0)
-                    valLbl.Text = tostring(curVal)
-                    if cb then pcall(cb, curVal) end
+                    valLbl.Text = tostring(val)
+                    if cb then pcall(cb, val) end
                 end
             end)
         end

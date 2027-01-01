@@ -251,11 +251,24 @@ end)
 -- TAB 5: PLAYER - MISC
 -- ----------------------------------------------------------------
 PM:AddSeperatorL("Player Modifications")
-PM:AddSliderL("WalkSpeed", 16, 250, 16, function(v)
+local savedWalk = _G.SST.Walk_Speed or 16
+local savedJump = _G.SST.Jump_Power or 50
+SetWalkSpeed(savedWalk)
+SetJumpPower(savedJump)
+
+if _G.SST.Select_Mode_Attack == "Fast" then _G.SpeedAttack = 0.01
+elseif _G.SST.Select_Mode_Attack == "Normal" then _G.SpeedAttack = 0.1
+elseif _G.SST.Select_Mode_Attack == "Slow" then _G.SpeedAttack = 0.25 end
+
+PM:AddSliderL("WalkSpeed", 16, 250, savedWalk, function(v)
+    _G.SST.Walk_Speed = v
+    SS()
     SetWalkSpeed(v)
 end)
 
-PM:AddSliderL("JumpPower", 50, 300, 50, function(v)
+PM:AddSliderL("JumpPower", 50, 300, savedJump, function(v)
+    _G.SST.Jump_Power = v
+    SS()
     SetJumpPower(v)
 end)
 

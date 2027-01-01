@@ -89,6 +89,8 @@ local defaultSettings = {
     Auto_Store_Fruit            = false,
     Auto_Buso                   = true,
     Auto_Ken                    = false,
+    Walk_Speed                  = 16,
+    Jump_Power                  = 50,
     UI_Accent                   = "Cyan",
     UI_Minimize_Mode            = "Mini",
     UI_Width                    = 600,
@@ -365,23 +367,40 @@ function AutoHaki()
     end)
 end
 
--- Fast Attack ระบบโจมตีความเร็วสูง
+-- Fast Attack ระบบโจมตีความเร็วสูง (รองรับ Combat / Melee / Sword)
 function Click()
     pcall(function()
+        local char = LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
         local enemies = workspace:FindFirstChild("Enemies")
-        if not enemies then return end
-        local args = { [1] = nil, [2] = {} }
+        if not char or not hrp or not enemies then return end
+
+        local tool = char:FindFirstChildOfClass("Tool")
+        local targets = {}
+        local mainPart = nil
+
         for _, enemy in ipairs(enemies:GetChildren()) do
-            if enemy:FindFirstChild("HumanoidRootPart") and enemy:FindFirstChild("Humanoid") and enemy.Humanoid.Health > 0 then
-                table.insert(args[2], { [1] = enemy, [2] = enemy.HumanoidRootPart })
-                if not args[1] then args[1] = enemy.HumanoidRootPart end
+            local eHrp = enemy:FindFirstChild("HumanoidRootPart")
+            local eHum = enemy:FindFirstChild("Humanoid")
+            if eHrp and eHum and eHum.Health > 0 then
+                if (eHrp.Position - hrp.Position).Magnitude <= 65 then
+                    local hitPart = enemy:FindFirstChild("Head") or eHrp
+                    table.insert(targets, { enemy, hitPart })
+                    if not mainPart then mainPart = hitPart end
+                end
             end
         end
-        if args[1] then
+
+        if mainPart then
             local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
             if net then
-                if net:FindFirstChild("RE/RegisterAttack") then net["RE/RegisterAttack"]:FireServer(1) end
-                if net:FindFirstChild("RE/RegisterHit") then net["RE/RegisterHit"]:FireServer(unpack(args)) end
+                local regAtk = net:FindFirstChild("RE/RegisterAttack")
+                local regHit = net:FindFirstChild("RE/RegisterHit")
+                if regAtk then regAtk:FireServer(0) end
+                if regHit then regHit:FireServer(mainPart, targets) end
+            end
+            if tool then
+                pcall(function() tool:Activate() end)
             end
         end
     end)
