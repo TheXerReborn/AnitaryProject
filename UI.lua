@@ -431,6 +431,73 @@ function Update:AddWindow(hubName, logo, keybind)
                     s.Color = Color3.fromRGB(255, 204, 0)
                     s.Thickness = 1.5
 
+                    -- ลูกเล่น Mini: ป๊อปตอนชี้, ยุบตอนกด, โยกเบา ๆ, ขอบเรืองแสงตามสถานะ, ป้ายตัวเลขฟีเจอร์ที่เปิด
+                    local baseSize = 45
+                    local hovered = false
+                    local function scaleMini(px)
+                        TweenService:Create(restoreBtn, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                            Size = UDim2.new(0, px, 0, px)
+                        }):Play()
+                    end
+                    restoreBtn.MouseEnter:Connect(function()
+                        hovered = true
+                        scaleMini(50)
+                    end)
+                    restoreBtn.MouseLeave:Connect(function()
+                        hovered = false
+                        scaleMini(baseSize)
+                    end)
+
+                    -- ป้ายตัวเลขฟีเจอร์ที่กำลังทำงาน
+                    local badge = Instance.new("TextLabel", restoreBtn)
+                    badge.Name = "MiniBadge"
+                    badge.AnchorPoint = Vector2.new(1, 0)
+                    badge.Position = UDim2.new(1, 4, 0, -4)
+                    badge.Size = UDim2.new(0, 18, 0, 18)
+                    badge.BackgroundColor3 = Color3.fromRGB(0, 180, 100)
+                    badge.Text = "0"
+                    badge.Font = Enum.Font.GothamBold
+                    badge.TextColor3 = Color3.fromRGB(255, 255, 255)
+                    badge.TextSize = 10
+                    badge.Visible = false
+                    badge.ZIndex = 10000
+                    Instance.new("UICorner", badge).CornerRadius = UDim.new(1, 0)
+
+                    local function countActive()
+                        local n = 0
+                        local st = _G.SST
+                        if st then
+                            if st.Auto_Farm_Level then n = n + 1 end
+                            if st.Auto_Farm_Material then n = n + 1 end
+                            if st.Auto_Chest then n = n + 1 end
+                            if st.Auto_Chest_Island then n = n + 1 end
+                            if st.Auto_Collect_Fruit then n = n + 1 end
+                            if st.Auto_Attack then n = n + 1 end
+                        end
+                        return n
+                    end
+
+                    -- ปุ่มโยกเบา ๆ ขอบเรืองแสงตามสถานะ ตัวเลขอัปเดตทุกวินาที
+                    task.spawn(function()
+                        local tilt = 1
+                        while restoreBtn and restoreBtn.Parent do
+                            local n = countActive()
+                            badge.Visible = n > 0
+                            badge.Text = tostring(n)
+                            s.Color = n > 0 and Color3.fromRGB(52, 199, 89) or Color3.fromRGB(255, 204, 0)
+                            TweenService:Create(s, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                                Transparency = n > 0 and 0 or 0.55
+                            }):Play()
+                            if not hovered then
+                                tilt = -tilt
+                                TweenService:Create(restoreBtn, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                                    Rotation = 5 * tilt
+                                }):Play()
+                            end
+                            task.wait(0.9)
+                        end
+                    end)
+
                     -- คลิก = เปิดหน้าต่าง, กดค้าง 0.5 วิ = เปิดเมนูลัด (Mini Quick Menu)
                     local function toggleMiniSetting(key)
                         if _G.SST then
@@ -496,11 +563,24 @@ function Update:AddWindow(hubName, logo, keybind)
                     local pressAt = 0
                     restoreBtn.MouseButton1Down:Connect(function()
                         pressAt = os.clock()
+                        scaleMini(40)
                     end)
                     restoreBtn.MouseButton1Up:Connect(function()
                         local held = pressAt > 0 and (os.clock() - pressAt) or 0
                         pressAt = 0
+                        scaleMini(hovered and 50 or baseSize)
                         if held >= 0.5 then
+                            -- โยกแรงขึ้นตอนเปิดเมนูลัด
+                            TweenService:Create(restoreBtn, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                                Rotation = 14
+                            }):Play()
+                            task.delay(0.14, function()
+                                if restoreBtn and restoreBtn.Parent then
+                                    TweenService:Create(restoreBtn, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                                        Rotation = 0
+                                    }):Play()
+                                end
+                            end)
                             openMiniQuickMenu()
                         else
                             toggleRestore()
