@@ -239,6 +239,7 @@ end)
 local currentSea = World2 and 2 or (World3 and 3 or 1)
 local IslandList = Core.IslandList[currentSea] or {}
 
+-- คอลัมน์ซ้าย: เกาะ + เควส
 TR:AddSeperatorL("Island Teleport")
 TR:AddDropdownL("Select Island", IslandList, _G.SST.Select_Island, function(v)
     _G.SST.Select_Island = v
@@ -261,17 +262,24 @@ TR:AddButtonL("Return to Boat / Dock", function()
     end
 end)
 
-TR:AddSeperatorL("Waypoint")
-TR:AddButtonL("Save Waypoint (จุดที่ยืน)", function()
-    if Core.SaveWaypoint() then
-        HubUI:Notify("Waypoint", "บันทึกจุดนี้แล้ว", 1.8)
+TR:AddSeperatorL("Island Farm")
+TR:AddToggleL("Auto Chest on Island", _G.SST.Auto_Chest_Island, function(v)
+    _G.SST.Auto_Chest_Island = v
+    SS()
+    if not v then StopTween() end
+    if v then
+        if not _G.SST.Select_Island or _G.SST.Select_Island == "" then
+            HubUI:Notify("Auto Chest on Island", "กรุณาเลือกเกาะก่อน (Select Island)", 3)
+        else
+            Core.TeleportIsland()
+        end
     end
 end)
 
-TR:AddButtonL("Go to Waypoint", function()
-    if not Core.GoWaypoint() then
-        HubUI:Notify("Waypoint", "ยังไม่มีจุดที่บันทึกไว้", 2.5)
-    end
+TR:AddToggleL("Auto Collect Fruit", _G.SST.Auto_Collect_Fruit, function(v)
+    _G.SST.Auto_Collect_Fruit = v
+    SS()
+    if not v then StopTween() end
 end)
 
 TR:AddSeperatorL("Quest (ตามเลเวล)")
@@ -287,35 +295,29 @@ TR:AddButtonL("Snap จุดรับเควส", function()
     end
 end)
 
-TR:AddSeperatorR("Island Farm")
-TR:AddToggleR("Auto Chest on Island", _G.SST.Auto_Chest_Island, function(v)
-    _G.SST.Auto_Chest_Island = v
-    SS()
-    if not v then StopTween() end
-    if v then
-        if not _G.SST.Select_Island or _G.SST.Select_Island == "" then
-            HubUI:Notify("Auto Chest on Island", "กรุณาเลือกเกาะก่อน (Select Island)", 3)
-        else
-            Core.TeleportIsland()
-        end
+-- คอลัมน์ขวา: waypoint + ย้ายโลก + จุดพิเศษ + ผลไม้
+TR:AddSeperatorR("Waypoint")
+TR:AddButtonR("Save Waypoint (จุดที่ยืน)", function()
+    if Core.SaveWaypoint() then
+        HubUI:Notify("Waypoint", "บันทึกจุดนี้แล้ว", 1.8)
     end
 end)
 
-TR:AddToggleR("Auto Collect Fruit", _G.SST.Auto_Collect_Fruit, function(v)
-    _G.SST.Auto_Collect_Fruit = v
-    SS()
-    if not v then StopTween() end
+TR:AddButtonR("Go to Waypoint", function()
+    if not Core.GoWaypoint() then
+        HubUI:Notify("Waypoint", "ยังไม่มีจุดที่บันทึกไว้", 2.5)
+    end
 end)
 
-TR:AddSeperatorL("Teleport World")
-TR:AddButtonL("World 1", function() Old.TravelWorld(1) end)
-TR:AddButtonL("World 2", function() Old.TravelWorld(2) end)
-TR:AddButtonL("World 3", function() Old.TravelWorld(3) end)
+TR:AddSeperatorR("Teleport World")
+TR:AddButtonR("World 1", function() Old.TravelWorld(1) end)
+TR:AddButtonR("World 2", function() Old.TravelWorld(2) end)
+TR:AddButtonR("World 3", function() Old.TravelWorld(3) end)
 
-TR:AddSeperatorL("Special TP")
-TR:AddButtonL("TP To Lab", function() Old.TpLab() end)
-TR:AddButtonL("TP To Awaken Room", function() Old.TpAwakenRoom() end)
-TR:AddButtonL("TP To Next Island", function() Old.TpNextIsland() end)
+TR:AddSeperatorR("Special TP")
+TR:AddButtonR("TP To Lab", function() Old.TpLab() end)
+TR:AddButtonR("TP To Awaken Room", function() Old.TpAwakenRoom() end)
+TR:AddButtonR("TP To Next Island", function() Old.TpNextIsland() end)
 
 TR:AddSeperatorR("Fruit Spawn")
 TR:AddToggleR("TP To Fruit Spawn", _G.SST.Tp_Fruit_Spawn, function(v)
@@ -346,12 +348,7 @@ local function ShopBuy(label, ...)
     end
 end
 
-FS:AddSeperatorL("Abilities")
-FS:AddButtonL("Buy Geppo", ShopBuy("Geppo", "BuyHaki", "Geppo"))
-FS:AddButtonL("Buy Buso Haki", ShopBuy("Buso Haki", "BuyHaki", "Buso"))
-FS:AddButtonL("Buy Soru", ShopBuy("Soru", "BuyHaki", "Soru"))
-FS:AddButtonL("Buy Observation (Ken) Haki", ShopBuy("Ken Haki", "KenTalk", "Buy"))
-
+-- คอลัมน์ซ้าย: สายต่อสู้ + ดาบ
 FS:AddSeperatorL("Fighting Style")
 FS:AddButtonL("Buy Black Leg", ShopBuy("Black Leg", "BuyBlackLeg"))
 FS:AddButtonL("Buy Electro", ShopBuy("Electro", "BuyElectro"))
@@ -372,11 +369,6 @@ FS:AddButtonL("Buy Electric Claw", ShopBuy("Electric Claw", "BuyElectricClaw"))
 FS:AddButtonL("Buy Dragon Talon", ShopBuy("Dragon Talon", "BuyDragonTalon"))
 FS:AddButtonL("Buy God Human", ShopBuy("God Human", "BuyGodhuman"))
 
-FS:AddSeperatorL("Accessory")
-FS:AddButtonL("Tomoe Ring", ShopBuy("Tomoe Ring", "BuyItem", "Tomoe Ring"))
-FS:AddButtonL("Black Cape", ShopBuy("Black Cape", "BuyItem", "Black Cape"))
-FS:AddButtonL("Swordsman Hat", ShopBuy("Swordsman Hat", "BuyItem", "Swordsman Hat"))
-
 FS:AddSeperatorL("Sword")
 FS:AddButtonL("Cutlass", ShopBuy("Cutlass", "BuyItem", "Cutlass"))
 FS:AddButtonL("Katana", ShopBuy("Katana", "BuyItem", "Katana"))
@@ -388,13 +380,25 @@ FS:AddButtonL("Dual-Headed Blade", ShopBuy("Dual-Headed Blade", "BuyItem", "Dual
 FS:AddButtonL("Bisento", ShopBuy("Bisento", "BuyItem", "Bisento"))
 FS:AddButtonL("Soul Cane", ShopBuy("Soul Cane", "BuyItem", "Soul Cane"))
 
-FS:AddSeperatorL("Gun")
-FS:AddButtonL("Slingshot", ShopBuy("Slingshot", "BuyItem", "Slingshot"))
-FS:AddButtonL("Musket", ShopBuy("Musket", "BuyItem", "Musket"))
-FS:AddButtonL("Flintlock", ShopBuy("Flintlock", "BuyItem", "Flintlock"))
-FS:AddButtonL("Refined Flintlock", ShopBuy("Refined Flintlock", "BuyItem", "Refined Flintlock"))
-FS:AddButtonL("Cannon", ShopBuy("Cannon", "BuyItem", "Cannon"))
-FS:AddButtonL("Kabucha", function()
+-- คอลัมน์ขวา: Haki + เครื่องประดับ + ปืน + Fragment/Race
+FS:AddSeperatorR("Abilities")
+FS:AddButtonR("Buy Geppo", ShopBuy("Geppo", "BuyHaki", "Geppo"))
+FS:AddButtonR("Buy Buso Haki", ShopBuy("Buso Haki", "BuyHaki", "Buso"))
+FS:AddButtonR("Buy Soru", ShopBuy("Soru", "BuyHaki", "Soru"))
+FS:AddButtonR("Buy Observation (Ken) Haki", ShopBuy("Ken Haki", "KenTalk", "Buy"))
+
+FS:AddSeperatorR("Accessory")
+FS:AddButtonR("Tomoe Ring", ShopBuy("Tomoe Ring", "BuyItem", "Tomoe Ring"))
+FS:AddButtonR("Black Cape", ShopBuy("Black Cape", "BuyItem", "Black Cape"))
+FS:AddButtonR("Swordsman Hat", ShopBuy("Swordsman Hat", "BuyItem", "Swordsman Hat"))
+
+FS:AddSeperatorR("Gun")
+FS:AddButtonR("Slingshot", ShopBuy("Slingshot", "BuyItem", "Slingshot"))
+FS:AddButtonR("Musket", ShopBuy("Musket", "BuyItem", "Musket"))
+FS:AddButtonR("Flintlock", ShopBuy("Flintlock", "BuyItem", "Flintlock"))
+FS:AddButtonR("Refined Flintlock", ShopBuy("Refined Flintlock", "BuyItem", "Refined Flintlock"))
+FS:AddButtonR("Cannon", ShopBuy("Cannon", "BuyItem", "Cannon"))
+FS:AddButtonR("Kabucha", function()
     Old.CommF("BlackbeardReward", "Slingshot", "1")
     Old.CommF("BlackbeardReward", "Slingshot", "2")
     HubUI:Notify("Shop", "ส่งคำขอซื้อ: Kabucha", 1.5)
@@ -462,6 +466,7 @@ end)
 -- ================================================================
 -- ฟีเจอร์จากโค้ดเก่า (ReBornXer Hub / BFTest)
 -- ================================================================
+-- คอลัมน์ซ้าย: Graphic + Player Tools
 PM:AddSeperatorL("Graphic (Old)")
 PM:AddToggleL("Remove Effect", _G.SST.Remove_Effect, function(v)
     _G.SST.Remove_Effect = v
@@ -526,13 +531,14 @@ PM:AddButtonR("Remove Rocks", function()
     HubUI:Notify("Remove Rocks", "ลบ Rocks แล้ว (ถ้ามี)", 1.5)
 end)
 
-PM:AddSeperatorL("Open UI (Old)")
-PM:AddButtonL("Open Devil Shop", function() Old.OpenUI("DevilShop") end)
-PM:AddButtonL("Open Inventory", function() Old.OpenUI("Inventory") end)
-PM:AddButtonL("Open Inventory Fruit", function() Old.OpenUI("FruitInventory") end)
-PM:AddButtonL("Open Colors Haki", function() Old.OpenUI("Colors") end)
-PM:AddButtonL("Open Upgrade Item Gun", function() Old.OpenUI("Craft") end)
-PM:AddButtonL("Open Party Shop", function() Old.OpenUI("PartyShop") end)
+-- คอลัมน์ขวา: Open UI + Team/Haki + Codes + Server
+PM:AddSeperatorR("Open UI (Old)")
+PM:AddButtonR("Open Devil Shop", function() Old.OpenUI("DevilShop") end)
+PM:AddButtonR("Open Inventory", function() Old.OpenUI("Inventory") end)
+PM:AddButtonR("Open Inventory Fruit", function() Old.OpenUI("FruitInventory") end)
+PM:AddButtonR("Open Colors Haki", function() Old.OpenUI("Colors") end)
+PM:AddButtonR("Open Upgrade Item Gun", function() Old.OpenUI("Craft") end)
+PM:AddButtonR("Open Party Shop", function() Old.OpenUI("PartyShop") end)
 
 PM:AddSeperatorR("Team & Haki State (Old)")
 PM:AddButtonR("Join Pirates Team", function()
@@ -553,16 +559,16 @@ PM:AddButtonR("Change Buso Haki State", function()
     HubUI:Notify("Haki", "เปลี่ยน Buso เป็น State " .. stage, 1.5)
 end)
 
-PM:AddSeperatorL("Codes (Old)")
-PM:AddButtonL("Redeem All Codes", function()
+PM:AddSeperatorR("Codes (Old)")
+PM:AddButtonR("Redeem All Codes", function()
     Old.RedeemAllCodes()
     HubUI:Notify("Codes", "ส่งโค้ดทั้งหมดแล้ว", 2)
 end)
-PM:AddDropdownL("Select Code", Old.CODE_LIST, _G.SST.Select_Code, function(v)
+PM:AddDropdownR("Select Code", Old.CODE_LIST, _G.SST.Select_Code, function(v)
     _G.SST.Select_Code = v
     SS()
 end)
-PM:AddButtonL("Redeem Code", function()
+PM:AddButtonR("Redeem Code", function()
     if _G.SST.Select_Code and _G.SST.Select_Code ~= "" then
         Old.RedeemCode(_G.SST.Select_Code)
         HubUI:Notify("Codes", "ส่งโค้ด: " .. tostring(_G.SST.Select_Code), 1.8)
