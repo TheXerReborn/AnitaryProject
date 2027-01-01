@@ -77,26 +77,6 @@ elseif World2 then
     end)
 end
 
--- Materials List
-MS:AddSeperatorL("Find Materials")
-MS:AddDropdownL("Select Materials", MatList, _G.SST.Select_Materials, function(v)
-    _G.SST.Select_Materials = v
-    SS()
-end)
-
-MS:AddToggleL("Auto Farm Material", _G.SST.Auto_Farm_Material, function(v)
-    _G.SST.Auto_Farm_Material = v
-    SS()
-    if not v then StopTween() end
-    if v then
-        if not _G.SST.Select_Materials or _G.SST.Select_Materials == "" then
-            HubUI:Notify("Auto Farm Material", "กรุณาเลือกวัสดุก่อน (Select Materials)", 3)
-        else
-            Core.SnapMaterial()
-        end
-    end
-end)
-
 -- Bosses List
 MS:AddSeperatorL("Boss Hunting")
 MS:AddDropdownL("Select Boss", BossList, _G.SST.Select_Boss, function(vu)
@@ -321,6 +301,25 @@ end)
 local SC = HubUI:AddSecretTab("Secret", "1234")
 
 SC:AddSeperatorL("Beta Function")
+-- Auto Farm Material (Beta): ย้ายมาไว้ในแท็บ Secret
+SC:AddDropdownL("Select Materials", MatList, _G.SST.Select_Materials, function(v)
+    _G.SST.Select_Materials = v
+    SS()
+end)
+
+SC:AddToggleL("Auto Farm Material (Beta)", _G.SST.Auto_Farm_Material, function(v)
+    _G.SST.Auto_Farm_Material = v
+    SS()
+    if not v then StopTween() end
+    if v then
+        if not _G.SST.Select_Materials or _G.SST.Select_Materials == "" then
+            HubUI:Notify("Auto Farm Material", "กรุณาเลือกวัสดุก่อน (Select Materials)", 3)
+        else
+            Core.SnapMaterial()
+        end
+    end
+end)
+
 SC:AddToggleL("Auto Chest (Beta)", _G.SST.Auto_Chest, function(v)
     _G.SST.Auto_Chest = v
     SS()
