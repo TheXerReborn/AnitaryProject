@@ -417,14 +417,31 @@ function Click()
 
         -- ใส่เครื่องมือที่เลือกจาก Backpack ถ้ายังไม่ได้ถือ
         local wanted = _G.ItemName
-        if not wanted or wanted == "" then
-            -- fallback: หา Tool แรกในกระเป๋าตามประเภทที่เลือก
-            local itemType = _G.SST and _G.SST.Select_Item_Type or "Melee"
+        local itemType = _G.SST and _G.SST.Select_Item_Type or "Melee"
+        local function isRightType(v)
+            return v:IsA("Tool") and (v.ToolTip == itemType or (itemType == "Blox Fruit" and v.ToolTip == "Fruit"))
+        end
+        -- ถ้าไอเทมที่จำไว้ไม่ตรงประเภทที่เลือก (เช่นของที่เลือกหมดหรือเปลี่ยนประเภท) ให้หาใหม่
+        local toolInBag = wanted and wanted ~= "" and LocalPlayer.Backpack:FindFirstChild(wanted) or nil
+        local toolInChar = wanted and wanted ~= "" and char:FindFirstChild(wanted) or nil
+        local heldTool = char:FindFirstChildOfClass("Tool")
+        local wantedOk = (toolInBag and isRightType(toolInBag)) or (toolInChar and isRightType(toolInChar)) or (heldTool and isRightType(heldTool))
+        if not wantedOk then
+            wanted = nil
             for _, v in ipairs(LocalPlayer.Backpack:GetChildren()) do
-                if v:IsA("Tool") and (v.ToolTip == itemType or (itemType == "Blox Fruit" and v.ToolTip == "Fruit")) then
+                if isRightType(v) then
                     wanted = v.Name
                     _G.ItemName = wanted
                     break
+                end
+            end
+            if not wanted then
+                for _, v in ipairs(char:GetChildren()) do
+                    if isRightType(v) then
+                        wanted = v.Name
+                        _G.ItemName = wanted
+                        break
+                    end
                 end
             end
         end
@@ -1025,6 +1042,117 @@ task.spawn(function()
     end
 end)
 
+-- 7b. Auto Farm Material Loop (ใช้ข้อมูล Materials + ตีด้วย Fast Attack)
+local matPhase = "move"        -- move | fight
+local matTarget = nil
+local matDeadAt = 0
+local matSelected = nil
+local matLastKill = 0
+
+task.spawn(function()
+    while task.wait(0.1) do
+        pcall(function()
+            if not _G.SST.Auto_Farm_Material then
+                matPhase, matTarget, matDeadAt, matSelected = "move", nil, 0, nil
+                return
+            end
+
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if not hrp then return end
+
+            local mat = Materials[_G.SST.Select_Materials]
+            if not mat then
+                if matSelected ~= "__none__" then
+                    matSelected = "__none__"
+                    pcall(function() HubUI:Notify("Auto Farm Material", "กรุณาเลือกวัสดุก่อน (Select Materials)", 3) end)
+                end
+                return
+            end
+            matSelected = _G.SST.Select_Materials
+
+            local names = mat.Namemon
+            local function isMatMob(v)
+                if not (v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart")) then return false end
+                if v.Humanoid.Health <= 0 then return false end
+                for _, n in ipairs(names) do
+                    if v.Name == n or string.find(v.Name, n, 1, true) then return true end
+                end
+                return false
+            end
+
+            local enemies = workspace:FindFirstChild("Enemies")
+
+            if matPhase == "fight" then
+                -- เป้าหมายตายแล้ว รอเกิดใหม่ที่จุดเดิมสักครู่ ถ้าไม่เกิดค่อยเดินกลับไปจุดเกิดมอน
+                if not matTarget or not matTarget.Parent or not matTarget:FindFirstChild("Humanoid") or matTarget.Humanoid.Health <= 0 then
+                    matTarget = nil
+                    if matDeadAt == 0 then matDeadAt = os.clock() end
+                    if os.clock() - matDeadAt > 3 then
+                        matPhase = "move"
+                        matDeadAt = 0
+                    end
+                    -- ระหว่างรอ ตีตัวอื่นที่อยู่ใกล้ด้วย
+                    if enemies then
+                        for _, v in ipairs(enemies:GetChildren()) do
+                            if isMatMob(v) then matTarget = v; matDeadAt = 0; break end
+                        end
+                    end
+                    if not matTarget then return end
+                end
+                local mHrp = matTarget:FindFirstChild("HumanoidRootPart")
+                local mHum = matTarget:FindFirstChild("Humanoid")
+                if not mHrp or not mHum then matTarget = nil; return end
+                local PosEnemy = mHrp.CFrame
+                PosMon = PosEnemy
+                local dist = (PosEnemy.Position - hrp.Position).Magnitude
+                if dist > 25 then
+                    Tween(PosEnemy * CFrame.new(0, 8, 0))
+                elseif dist < 8 then
+                    Tween(PosEnemy * CFrame.new(0, 10, 12))
+                end
+                Equip(_G.ItemName)
+                AutoHaki()
+                -- ตีเป้าหมายโดยตรง
+                if (mHrp.Position - hrp.Position).Magnitude <= 150 then
+                    local hitPart = matTarget:FindFirstChild("Head") or mHrp
+                    local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
+                    if net then
+                        local regAtk = net:FindFirstChild("RE/RegisterAttack")
+                        local regHit = net:FindFirstChild("RE/RegisterHit")
+                        if regAtk then pcall(function() regAtk:FireServer(0) end) end
+                        if regHit then pcall(function() regHit:FireServer(hitPart, { { matTarget, hitPart } }) end) end
+                    end
+                    local held = char and char:FindFirstChildOfClass("Tool")
+                    if held then pcall(function() held:Activate() end) end
+                    matLastKill = os.clock()
+                end
+            else
+                -- หาเป้าหมายตามชื่อมอนของวัสดุ
+                local found = nil
+                if enemies then
+                    local best = math.huge
+                    for _, v in ipairs(enemies:GetChildren()) do
+                        if isMatMob(v) then
+                            local d = (v.HumanoidRootPart.Position - hrp.Position).Magnitude
+                            if d < best then best = d; found = v end
+                        end
+                    end
+                end
+                if found then
+                    matTarget = found
+                    PosMon = found.HumanoidRootPart.CFrame
+                    matPhase = "fight"
+                    matDeadAt = 0
+                else
+                    PosMon = nil
+                    Tween(mat.CFrameMon)
+                end
+            end
+        end)
+    end
+end)
+
 -- 8. Auto Farm Level Main Loop
 task.spawn(function()
     while task.wait(0.05) do
@@ -1071,6 +1199,25 @@ task.spawn(function()
 
                 if targetMob then
                     PosMon = targetMob.HumanoidRootPart.CFrame
+                    -- ตีมอนในเควสโดยตรง (Auto Farm Level ไม่ได้เรียก Click เอง)
+                    if _G.SST.Auto_Attack or _G.SST.Add_Attack_Manual then
+                        local mHrp = targetMob:FindFirstChild("HumanoidRootPart")
+                        local mHum = targetMob:FindFirstChild("Humanoid")
+                        local hitPart = targetMob:FindFirstChild("Head") or mHrp
+                        if mHrp and mHum and mHum.Health > 0 and (mHrp.Position - hrp.Position).Magnitude <= 150 then
+                            Equip(_G.ItemName)
+                            AutoHaki()
+                            local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
+                            if net then
+                                local regAtk = net:FindFirstChild("RE/RegisterAttack")
+                                local regHit = net:FindFirstChild("RE/RegisterHit")
+                                if regAtk then pcall(function() regAtk:FireServer(0) end) end
+                                if regHit then pcall(function() regHit:FireServer(hitPart, { { targetMob, hitPart } }) end) end
+                            end
+                            local held = char and char:FindFirstChildOfClass("Tool")
+                            if held then pcall(function() held:Activate() end) end
+                        end
+                    end
                     repeat
                         task.wait()
                         Equip(_G.ItemName)
@@ -1158,6 +1305,147 @@ local function ResetSettings()
     SS()
 end
 
+-- ฟังก์ชันเดี่ยวๆ ที่ปุ่มใน BF.Lua เรียกใช้ (สร้างเมนูแล้ว Snap ตามที่เลือก แทนการรอ loop)
+local function SnapTo(CFrame)
+    StopTween()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChild("Humanoid")
+    if not hrp then return end
+    if hum then hum.Sit = false end
+    hrp.CFrame = CFrame
+    hrp.Velocity = Vector3.new(0, 0, 0)
+end
+
+local function SnapMaterial()
+    local mat = Materials[_G.SST.Select_Materials]
+    if mat then SnapTo(mat.CFrameMon) end
+end
+
+local function SnapBoss()
+    local found = nil
+    local ok = pcall(function()
+        local enemies = workspace:FindFirstChild("Enemies")
+        if enemies then
+            for _, v in ipairs(enemies:GetChildren()) do
+                if v.Name == _G.SST.Select_Boss and v:FindFirstChild("HumanoidRootPart") and v:FindFirstChild("Humanoid") and v.Humanoid.Health > 0 then
+                    found = v; break
+                end
+            end
+        end
+    end)
+    if found then
+        SnapTo(found.HumanoidRootPart.CFrame * CFrame.new(0, 5, 0))
+    end
+end
+
+local function SnapBossSpawn()
+    local spawns = {
+        ["The Gorilla King"] = CFrame.new(-1135, 12, -515),
+        ["Bobby"] = CFrame.new(-1135, 12, -515),
+        ["The Saw"] = CFrame.new(-1120, 40, -1580),
+        ["Yeti"] = CFrame.new(1255, 120, -1200),
+        ["Mob Leader"] = CFrame.new(-1100, 105, -1200),
+        ["Vice Admiral"] = CFrame.new(-5050, 20, 4300),
+        ["Warden"] = CFrame.new(5290, 5, 500),
+        ["Chief Warden"] = CFrame.new(5700, 70, 900),
+        ["Swan"] = CFrame.new(400, 100, 1300),
+        ["Magma Admiral"] = CFrame.new(-5313, 50, 8515),
+        ["Fishman Lord"] = CFrame.new(61122, 30, 1569),
+        ["Wysper"] = CFrame.new(-7658, 5605, -529),
+        ["Thunder God"] = CFrame.new(-7839, 5681, -1717),
+        ["Cyborg"] = CFrame.new(-5461, 50, 8457),
+        ["Ice Admiral"] = CFrame.new(520, 20, 2600),
+        ["Diamond"] = CFrame.new(1450, 50, 1500),
+        ["Jeremy"] = CFrame.new(1200, 17, 3100),
+        ["Fajita"] = CFrame.new(2200, 50, 3200),
+        ["Don Swan"] = CFrame.new(200, 120, 1100),
+        ["Smoke Admiral"] = CFrame.new(-430, 80, 1836),
+        ["Awakened Ice Admiral"] = CFrame.new(520, 20, 2600),
+        ["Tide Keeper"] = CFrame.new(-13869, 564, -7084),
+        ["Order"] = CFrame.new(3180, 10, 6800),
+        ["Darkbeard"] = CFrame.new(-5229, 20, -5297),
+        ["rip_indra"] = CFrame.new(-1300, 20, 4500),
+        ["Stone"] = CFrame.new(-9500, 170, 5800),
+        ["Island Empress"] = CFrame.new(-16548, 55, -172),
+        ["Kilo Admiral"] = CFrame.new(5600, 100, 3900),
+        ["Captain Elephant"] = CFrame.new(6241, 51, -1243),
+        ["Beautiful Pirate"] = CFrame.new(-13869, 564, -7084),
+        ["Cake Queen"] = CFrame.new(-2000, 30, -800),
+        ["Soul Reaper"] = CFrame.new(-9515, 164, 5786),
+    }
+    local p = spawns[_G.SST.Select_Boss]
+    if p then SnapTo(p) end
+end
+
+local function SnapSword()
+    local swordSpawns = {
+        Katana = CFrame.new(-1400, 40, 2300),
+        Cutlass = CFrame.new(379, 8, 1510),
+        ["Dual Katana"] = CFrame.new(-1250, 40, 2300),
+        ["Iron Mace"] = CFrame.new(1820, 10, 1700),
+        ["Triple Katana"] = CFrame.new(1220, 5, 2000),
+        Pipe = CFrame.new(-1430, 40, 2300),
+        ["Dual Headed Blade"] = CFrame.new(-1700, 60, 2300),
+        ["Shark Saw"] = CFrame.new(-2500, 20, 4700),
+        ["Twin Hooks"] = CFrame.new(3800, 12, 3200),
+        Bisento = CFrame.new(2000, 50, 3200),
+        ["Soul Cane"] = CFrame.new(6000, 100, 3000),
+        Saber = CFrame.new(5600, 50, -1200),
+        ["Warden Sword"] = CFrame.new(5300, 20, 500),
+        Trident = CFrame.new(61500, 50, 1500),
+        ["Gravity Cane"] = CFrame.new(1100, 40, 1200),
+        Longsword = CFrame.new(-13300, 70, -7000),
+        Jitte = CFrame.new(-14000, 70, -7000),
+        Shisui = CFrame.new(-1100, 50, 1100),
+        Wando = CFrame.new(5200, 60, 1200),
+        Saddi = CFrame.new(1900, 40, 1900),
+        ["True Triple Katana"] = CFrame.new(-16500, 60, -200),
+        Rengoku = CFrame.new(1440, 20, 2900),
+        ["Dragon Trident"] = CFrame.new(5450, 60, 3000),
+        ["Midnight Blade"] = CFrame.new(-1400, 60, 2300),
+        Yama = CFrame.new(1700, 80, 2300),
+        Tushita = CFrame.new(1500, 70, 2300),
+        ["Cursed Dual Katana"] = CFrame.new(-1550, 70, 2300),
+        Canvander = CFrame.new(5600, 50, 3900),
+        ["Buddy Sword"] = CFrame.new(6000, 60, 3000),
+        ["Spikey Trident"] = CFrame.new(1100, 40, 1200),
+        ["Hallow Scythe"] = CFrame.new(-9800, 170, 5800),
+        ["Dark Dagger"] = CFrame.new(6241, 51, -1243),
+        ["Shark Anchor"] = CFrame.new(61200, 40, 1500),
+    }
+    local p = swordSpawns[_G.SST.Select_Sword]
+    if p then SnapTo(p) end
+end
+
+local function SnapChest()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    local nearest, minDist = nil, math.huge
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if (obj.Name == "Chest1" or obj.Name == "Chest2" or obj.Name == "Chest3") and obj:IsA("BasePart") then
+            local d = (obj.Position - hrp.Position).Magnitude
+            if d < minDist then minDist = d; nearest = obj end
+        end
+    end
+    if nearest then SnapTo(nearest.CFrame) end
+end
+
+local function SnapFruit()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    local nearest, minDist = nil, math.huge
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("Tool") and (string.find(obj.Name, "Fruit") or obj:GetAttribute("IsFruit")) then
+            local d = (obj.Position - hrp.Position).Magnitude
+            if d < minDist then minDist = d; nearest = obj end
+        end
+    end
+    if nearest then SnapTo(nearest.CFrame) end
+end
+
 return {
     -- World Flags
     World1          = World1,
@@ -1191,4 +1479,13 @@ return {
     SpinFruit       = SpinFruit,
     SetWalkSpeed    = SetWalkSpeed,
     SetJumpPower    = SetJumpPower,
+
+    -- Snap actions for buttons
+    SnapTo          = SnapTo,
+    SnapMaterial    = SnapMaterial,
+    SnapBoss        = SnapBoss,
+    SnapBossSpawn   = SnapBossSpawn,
+    SnapSword       = SnapSword,
+    SnapChest       = SnapChest,
+    SnapFruit       = SnapFruit,
 }

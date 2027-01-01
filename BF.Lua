@@ -56,6 +56,7 @@ MS:AddToggleL("Auto Farm Level", _G.SST.Auto_Farm_Level, function(vu)
     _G.SST.Auto_Farm_Level = vu
     SS()
     if not vu then StopTween() end
+    if vu then Core.SnapBossSpawn() end
 end)
 
 if World1 or World2 then
@@ -87,6 +88,13 @@ MS:AddToggleL("Auto Farm Material", _G.SST.Auto_Farm_Material, function(v)
     _G.SST.Auto_Farm_Material = v
     SS()
     if not v then StopTween() end
+    if v then
+        if not _G.SST.Select_Materials or _G.SST.Select_Materials == "" then
+            HubUI:Notify("Auto Farm Material", "กรุณาเลือกวัสดุก่อน (Select Materials)", 3)
+        else
+            Core.SnapMaterial()
+        end
+    end
 end)
 
 -- Bosses List
@@ -100,6 +108,7 @@ MS:AddToggleL("Auto Farm Boss", _G.SST.Auto_Farm_Boss, function(vu)
     _G.SST.Auto_Farm_Boss = vu
     SS()
     if not vu then StopTween() end
+    if vu then Core.SnapBoss() end
 end)
 
 MS:AddToggleL("Auto Farm All Boss", _G.SST.Auto_Farm_All_Boss, function(vu)
@@ -220,6 +229,7 @@ IE:AddToggleR("Auto Get / Farm Sword", _G.SST.Auto_Find_Sword, function(vu)
     _G.SST.Auto_Find_Sword = vu
     SS()
     if not vu then StopTween() end
+    if vu then Core.SnapSword() end
 end)
 
 -- ----------------------------------------------------------------
@@ -315,6 +325,7 @@ SC:AddToggleL("Auto Chest (Beta)", _G.SST.Auto_Chest, function(v)
     _G.SST.Auto_Chest = v
     SS()
     if not v then StopTween() end
+    if v then Core.SnapChest() end
 end)
 
 SC:AddToggleL("Auto Random Fruit (Beta)", _G.SST.Auto_Random_Fruit, function(v)
