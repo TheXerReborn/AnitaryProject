@@ -914,7 +914,10 @@ task.spawn(function()
                 local hrp = char and char:FindFirstChild("HumanoidRootPart")
                 if not hrp then return end
 
-                local questGui = player.PlayerGui.Main:FindFirstChild("Quest")
+                local pGui = player:FindFirstChild("PlayerGui")
+                local hudRoot = pGui and pGui:FindFirstChild("HUDRoot")
+                local questGui = (hudRoot and hudRoot:FindFirstChild("Root") and hudRoot.Root:FindFirstChild("HUD") and hudRoot.Root.HUD:FindFirstChild("CoreSafeArea") and hudRoot.Root.HUD.CoreSafeArea:FindFirstChild("QuestWindow"))
+                    or (pGui and pGui:FindFirstChild("Main") and pGui.Main:FindFirstChild("Quest"))
                 QuestFunction()
 
                 -- ถ้ายังไม่ได้รับเควส ให้ไปรับเควสก่อน

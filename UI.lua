@@ -201,8 +201,9 @@ function Update:AddWindow(hubName, logo, keybind)
         end
     end)
 
-    -- ป้ายชื่อ Hub
-    local NameLabel = Instance.new("TextLabel", Top)
+    -- ป้ายชื่อ Hub (คลิก 5 ครั้งเพื่อเปิดหน้าใส่รหัสลับ)
+    local NameLabel = Instance.new("TextButton", Top)
+    NameLabel.Name = "HubNameBtn"
     NameLabel.BackgroundTransparency = 1
     NameLabel.Position = UDim2.new(0, 70, 0, 0)
     NameLabel.Size = UDim2.new(0, 120, 1, 0)
@@ -211,6 +212,7 @@ function Update:AddWindow(hubName, logo, keybind)
     NameLabel.TextColor3 = Color3.fromRGB(0, 255, 255)
     NameLabel.TextSize = 13
     NameLabel.TextXAlignment = Enum.TextXAlignment.Left
+    NameLabel.AutoButtonColor = false
 
     -- Hotkey Toggle UI
     UserInputService.InputBegan:Connect(function(input, gp)
@@ -250,6 +252,159 @@ function Update:AddWindow(hubName, logo, keybind)
 
     local uitab = {}
     local firstTab = true
+    local accentColor = Color3.fromRGB(0, 255, 255)
+    local secretTabBtn = nil
+    local secretPasscode = "1234"
+    local secretUnlocked = false
+    local clickCount = 0
+    local lastClickTime = 0
+
+    -- Helper: อัปเดตสี Accent ทั้ง UI
+    function uitab:SetAccentColor(color)
+        accentColor = color
+        NameLabel.TextColor3 = color
+        for _, obj in ipairs(IDekhere_Hub:GetDescendants()) do
+            if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+                if obj.TextColor3 == Color3.fromRGB(0, 255, 255) or obj.Name == "AccentText" then
+                    obj.TextColor3 = color
+                end
+            elseif obj:IsA("Frame") and obj.BackgroundColor3 == Color3.fromRGB(0, 255, 255) then
+                obj.BackgroundColor3 = color
+            end
+        end
+    end
+
+    -- Helper: ปรับความโปร่งใสของหน้าต่างหลัก (0 - 50)
+    function uitab:SetTransparency(percent)
+        local t = math.clamp((percent or 0) / 100, 0, 0.7)
+        Main.BackgroundTransparency = t
+        Top.BackgroundTransparency = t * 0.6
+    end
+
+    -- Helper: รีเซ็ตตำแหน่งหน้าต่างกลับกลางจอ
+    function uitab:ResetPosition()
+        isMaximized = false
+        Main:TweenSizeAndPosition(UDim2.new(0, 600, 0, 400), UDim2.new(0.5, 0, 0.5, 0), "Out", "Quad", 0.3, true)
+    end
+
+    -- Helper: ล็อกแท็บลับกลับคืน
+    function uitab:LockSecretTab()
+        secretUnlocked = false
+        if secretTabBtn then
+            secretTabBtn.Visible = false
+        end
+    end
+
+    -- กล่องใส่รหัสลับ (Passcode Modal)
+    local function openPasscodeModal()
+        if IDekhere_Hub:FindFirstChild("SecretModal") then return end
+
+        local modal = Instance.new("Frame", IDekhere_Hub)
+        modal.Name = "SecretModal"
+        modal.Size = UDim2.new(0, 300, 0, 155)
+        modal.Position = UDim2.new(0.5, -150, 0.5, -77)
+        modal.BackgroundColor3 = Color3.fromRGB(32, 32, 36)
+        modal.ZIndex = 9999
+        Instance.new("UICorner", modal).CornerRadius = UDim.new(0, 8)
+        local stroke = Instance.new("UIStroke", modal)
+        stroke.Color = accentColor
+
+        local title = Instance.new("TextLabel", modal)
+        title.Size = UDim2.new(1, -20, 0, 30)
+        title.Position = UDim2.new(0, 10, 0, 10)
+        title.BackgroundTransparency = 1
+        title.Text = "🔒 Secret Access"
+        title.Font = Enum.Font.Code
+        title.TextColor3 = accentColor
+        title.TextSize = 14
+        title.ZIndex = 10000
+
+        local input = Instance.new("TextBox", modal)
+        input.Size = UDim2.new(1, -28, 0, 32)
+        input.Position = UDim2.new(0, 14, 0, 48)
+        input.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+        input.TextColor3 = Color3.fromRGB(255, 255, 255)
+        input.PlaceholderText = "ใส่รหัสลับ..."
+        input.Text = ""
+        input.Font = Enum.Font.Code
+        input.TextSize = 13
+        input.ClearTextOnFocus = false
+        input.ZIndex = 10000
+        Instance.new("UICorner", input).CornerRadius = UDim.new(0, 6)
+
+        local status = Instance.new("TextLabel", modal)
+        status.Size = UDim2.new(1, -20, 0, 18)
+        status.Position = UDim2.new(0, 10, 0, 84)
+        status.BackgroundTransparency = 1
+        status.Text = ""
+        status.Font = Enum.Font.Code
+        status.TextColor3 = Color3.fromRGB(255, 90, 90)
+        status.TextSize = 11
+        status.ZIndex = 10000
+
+        local okBtn = Instance.new("TextButton", modal)
+        okBtn.Size = UDim2.new(0.42, 0, 0, 30)
+        okBtn.Position = UDim2.new(0.06, 0, 1, -42)
+        okBtn.Text = "ปลดล็อก"
+        okBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 100)
+        okBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        okBtn.Font = Enum.Font.Code
+        okBtn.ZIndex = 10000
+        Instance.new("UICorner", okBtn).CornerRadius = UDim.new(0, 6)
+
+        local cancelBtn = Instance.new("TextButton", modal)
+        cancelBtn.Size = UDim2.new(0.42, 0, 0, 30)
+        cancelBtn.Position = UDim2.new(0.52, 0, 1, -42)
+        cancelBtn.Text = "ยกเลิก"
+        cancelBtn.BackgroundColor3 = Color3.fromRGB(190, 50, 50)
+        cancelBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        cancelBtn.Font = Enum.Font.Code
+        cancelBtn.ZIndex = 10000
+        Instance.new("UICorner", cancelBtn).CornerRadius = UDim.new(0, 6)
+
+        okBtn.MouseButton1Click:Connect(function()
+            if input.Text == secretPasscode then
+                secretUnlocked = true
+                if secretTabBtn then
+                    secretTabBtn.Visible = true
+                end
+                modal:Destroy()
+            else
+                status.Text = "รหัสไม่ถูกต้อง!"
+                input.Text = ""
+            end
+        end)
+
+        cancelBtn.MouseButton1Click:Connect(function()
+            modal:Destroy()
+        end)
+    end
+
+    -- จับการคลิกชื่อ Hub 5 ครั้งติดกัน
+    NameLabel.MouseButton1Click:Connect(function()
+        if not secretTabBtn or secretUnlocked then return end
+        local now = tick()
+        if now - lastClickTime > 2 then
+            clickCount = 0
+        end
+        lastClickTime = now
+        clickCount = clickCount + 1
+        if clickCount >= 5 then
+            clickCount = 0
+            openPasscodeModal()
+        end
+    end)
+
+    function uitab:AddSecretTab(title, passcode)
+        secretPasscode = tostring(passcode or "1234")
+        local elems = self:AddTab(title, "")
+        secretTabBtn = TabBar:FindFirstChild(title .. "_Btn")
+        if secretTabBtn then
+            secretTabBtn.Visible = false
+            secretTabBtn.Text = "🔒 " .. title
+        end
+        return elems
+    end
 
     function uitab:AddTab(title, icon)
         local TabButton = Instance.new("TextButton", TabBar)

@@ -273,4 +273,53 @@ PM:AddSeperatorR("Server Utilities")
 PM:AddButtonR("Server Hop", function() Hop() end)
 PM:AddButtonR("Rejoin Current Server", function() Rejoin() end)
 
+-- ----------------------------------------------------------------
+-- TAB 6 (SECRET): BETA FUNCTION & UI CUSTOMIZATION
+-- คลิกชื่อ "IDekhere Hub" ด้านบนซ้าย 5 ครั้ง แล้วใส่รหัสผ่าน (ค่าเริ่มต้น: 1234)
+-- ----------------------------------------------------------------
+local SC = HubUI:AddSecretTab("Secret", "1234")
+
+SC:AddSeperatorL("Beta Function")
+SC:AddToggleL("Auto Chest (Beta)", _G.SST.Auto_Chest, function(v)
+    _G.SST.Auto_Chest = v
+    SS()
+end)
+
+SC:AddToggleL("Auto Random Fruit (Beta)", _G.SST.Auto_Random_Fruit, function(v)
+    _G.SST.Auto_Random_Fruit = v
+    SS()
+end)
+
+SC:AddToggleL("Disable Notifications (Beta)", _G.SST.Disible_Notifications, function(v)
+    _G.SST.Disible_Notifications = v
+    SS()
+end)
+
+SC:AddSeperatorR("UI Customization")
+local AccentColors = {
+    ["Cyan"]   = Color3.fromRGB(0, 255, 255),
+    ["Purple"] = Color3.fromRGB(175, 110, 255),
+    ["Green"]  = Color3.fromRGB(52, 199, 89),
+    ["Gold"]   = Color3.fromRGB(255, 204, 0),
+    ["Red"]    = Color3.fromRGB(255, 85, 85),
+}
+
+SC:AddDropdownR("Accent Color", {"Cyan", "Purple", "Green", "Gold", "Red"}, "Cyan", function(choice)
+    if AccentColors[choice] then
+        HubUI:SetAccentColor(AccentColors[choice])
+    end
+end)
+
+SC:AddSliderR("Window Transparency (%)", 0, 50, 0, function(v)
+    HubUI:SetTransparency(v)
+end)
+
+SC:AddButtonR("Reset UI Position", function()
+    HubUI:ResetPosition()
+end)
+
+SC:AddButtonR("Lock Secret Tab", function()
+    HubUI:LockSecretTab()
+end)
+
 print("[IDekhere Hub] โหลดสคริปต์สำเร็จ 100% พร้อมใช้งาน!")
