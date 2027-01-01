@@ -1066,51 +1066,66 @@ task.spawn(function()
     end
 end)
 
--- 7. Mob Bringer Routine
-task.spawn(function()
-    while task.wait(0.1) do
-        pcall(function()
-            if _G.SST.Bring_Mob and PosMon and NameMon then
-                if sethiddenproperty then
-                    sethiddenproperty(LocalPlayer, "SimulationRadius", math.huge)
-                end
-                local char = LocalPlayer.Character
-                local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                local enemies = workspace:FindFirstChild("Enemies")
-                if hrp and enemies then
-                    local count = 0
-                    for _, v in pairs(enemies:GetChildren()) do
-                        if (v.Name == NameMon or string.find(v.Name, NameMon)) and v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart") and v.Humanoid.Health > 0 then
-                            local mobHrp = v.HumanoidRootPart
-                            local mobHum = v.Humanoid
-                            local dist = (mobHrp.Position - PosMon.Position).Magnitude
-                            if dist <= (_G.SST.Select_Bring_Distance or 250) then
-                                local canPull = true
-                                if isnetworkowner then
-                                    local ok, owned = pcall(isnetworkowner, mobHrp)
-                                    if ok and not owned then canPull = false end
-                                end
-                                if canPull then
-                                    mobHrp.CFrame = PosMon
-                                    mobHrp.Velocity = Vector3.new(0, 0, 0)
-                                    mobHrp.CanCollide = false
-                                    if v:FindFirstChild("Head") then v.Head.CanCollide = false end
-                                    mobHum.WalkSpeed = 0
-                                    mobHum.JumpPower = 0
-                                    if mobHum:FindFirstChild("Animator") then
-                                        mobHum.Animator:Destroy()
-                                    end
-                                    count = count + 1
-                                    if count >= 4 then break end
-                                end
-                            end
-                        end
+-- 7. Mob Bringer (Bring Mob)
+-- ใช้ได้ทุกโหมดฟาร์ม: ส่งรายชื่อมอน (names) และจุดปลายทาง (center) เข้ามา
+-- ระยะดึงใช้ค่าจาก "Distance for TP" ใน Auto Farm โดยตรง
+function BringMobs(names, center)
+    if not _G.SST.Bring_Mob then return 0 end
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return 0 end
+    local enemies = workspace:FindFirstChild("Enemies")
+    if not enemies then return 0 end
+    center = center or hrp.CFrame
+
+    -- ขยาย SimulationRadius ให้มอนโหลดไกลขึ้น (ถ้า executor รองรับ)
+    pcall(function()
+        if sethiddenproperty then
+            sethiddenproperty(LocalPlayer, "SimulationRadius", math.huge)
+        end
+    end)
+    pcall(function()
+        if setsimulationradius then
+            setsimulationradius(math.huge, math.huge)
+        end
+    end)
+
+    local limit = _G.SST.Distance_For_Tp or 150
+    local count = 0
+    for _, v in ipairs(enemies:GetChildren()) do
+        local hum = v:FindFirstChildOfClass("Humanoid")
+        local mobHrp = v:FindFirstChild("HumanoidRootPart")
+        if hum and mobHrp and hum.Health > 0 then
+            local match = false
+            if names and #names > 0 then
+                for _, n in ipairs(names) do
+                    if n and (v.Name == n or string.find(v.Name, n, 1, true)) then
+                        match = true
+                        break
                     end
                 end
             end
-        end)
+            if match then
+                local dist = (mobHrp.Position - hrp.Position).Magnitude
+                if dist <= limit and dist > 3 then
+                    pcall(function()
+                        mobHrp.CFrame = center
+                        mobHrp.Velocity = Vector3.new(0, 0, 0)
+                        mobHrp.RotVelocity = Vector3.new(0, 0, 0)
+                        mobHrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                        mobHrp.CanCollide = false
+                        if v:FindFirstChild("Head") then v.Head.CanCollide = false end
+                        hum.WalkSpeed = 0
+                        hum.JumpPower = 0
+                        hum.JumpHeight = 0
+                    end)
+                    count = count + 1
+                end
+            end
+        end
     end
-end)
+    return count
+end
 
 -- 7b. Auto Farm Material Loop (ใช้ข้อมูล Materials + ตีด้วย Fast Attack)
 local matPhase = "move"        -- move | fight
@@ -1187,6 +1202,8 @@ task.spawn(function()
                 if not mHrp or not mHum then matTarget = nil; return end
                 local PosEnemy = mHrp.CFrame
                 PosMon = PosEnemy
+                -- Bring Mob: ดึงมอนวัสดุตัวอื่นที่อยู่ในระยะ Distance for TP มารวมที่เป้าหมาย
+                BringMobs(names, PosEnemy)
                 local dist = (PosEnemy.Position - hrp.Position).Magnitude
                 if dist > 25 then
                     Tween(PosEnemy * CFrame.new(0, 8, 0))
@@ -1310,6 +1327,10 @@ task.spawn(function()
                             targetMob.Humanoid.WalkSpeed = 0
                             targetMob.HumanoidRootPart.CanCollide = false
                             if targetMob:FindFirstChild("Head") then targetMob.Head.CanCollide = false end
+                            -- Bring Mob: ดึงมอนเควสตัวอื่นในระยะ Distance for TP มารวมที่เป้าหมาย
+                            if _G.SST.Bring_Mob then
+                                BringMobs({ NameMon, Mon }, targetMob.HumanoidRootPart.CFrame)
+                            end
                         end
                     until not _G.SST.Auto_Farm_Level or not targetMob.Parent or not targetMob:FindFirstChild("Humanoid") or targetMob.Humanoid.Health <= 0 or not questGui.Visible
                 else
