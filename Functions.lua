@@ -62,6 +62,7 @@ local defaultSettings = {
     Select_Item_Type            = "Melee",
     Select_Mode_Attack          = "Fast",
     Auto_Attack                 = false,
+    Add_Attack_Manual           = false,
     Select_Bring_Distance       = 250,
     Select_Mode_Bring           = "Normal",
     Bring_Mob                   = false,
@@ -367,43 +368,105 @@ function AutoHaki()
     end)
 end
 
--- Fast Attack ระบบโจมตีความเร็วสูง (รองรับ Combat / Melee / Sword)
+-- Fast Attack: หาเป้าหมายที่ใกล้ที่สุดก่อน แล้วค่อยยิง remote + Activate Tool
+-- คืนค่า true ถ้ายิงสำเร็จ, false ถ้าไม่มีเป้าหมาย
+local function GetAttackTargets(hrp)
+    local enemies = workspace:FindFirstChild("Enemies")
+    if not enemies then return nil, nil end
+
+    local slots = {}
+    for _, enemy in ipairs(enemies:GetChildren()) do
+        local eHrp = enemy:FindFirstChild("HumanoidRootPart")
+        local eHum = enemy:FindFirstChild("Humanoid")
+        if eHrp and eHum and eHum.Health > 0 then
+            local hitPart = enemy:FindFirstChild("Head") or eHrp
+            local dist = (eHrp.Position - hrp.Position).Magnitude
+            -- เอาระยะ 65 เป็นหลัก, 150 เป็นตัวสำรอง
+            if dist <= 150 then
+                table.insert(slots, { enemy = enemy, part = hitPart, dist = dist })
+            end
+        end
+    end
+
+    if #slots == 0 then return nil, nil end
+
+    table.sort(slots, function(a, b) return a.dist < b.dist end)
+
+    local mainPart = slots[1].part
+    local targets = {}
+    -- ส่งทุกตัวที่อยู่ใกล้ (<=65) ถ้ามี ไม่มีก็ส่งตัวที่ใกล้สุด 1 ตัว
+    local anyClose = false
+    for _, s in ipairs(slots) do
+        if s.dist <= 65 then
+            anyClose = true
+            table.insert(targets, { s.enemy, s.part })
+        end
+    end
+    if not anyClose then
+        targets = { { slots[1].enemy, mainPart } }
+    end
+    return mainPart, targets
+end
+
 function Click()
-    pcall(function()
+    local success, attacked = pcall(function()
         local char = LocalPlayer.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        local enemies = workspace:FindFirstChild("Enemies")
-        if not char or not hrp or not enemies then return end
+        local humanoid = char and char:FindFirstChild("Humanoid")
+        if not char or not hrp or not humanoid then return false end
 
-        local tool = char:FindFirstChildOfClass("Tool")
-        local targets = {}
-        local mainPart = nil
-
-        for _, enemy in ipairs(enemies:GetChildren()) do
-            local eHrp = enemy:FindFirstChild("HumanoidRootPart")
-            local eHum = enemy:FindFirstChild("Humanoid")
-            if eHrp and eHum and eHum.Health > 0 then
-                if (eHrp.Position - hrp.Position).Magnitude <= 65 then
-                    local hitPart = enemy:FindFirstChild("Head") or eHrp
-                    table.insert(targets, { enemy, hitPart })
-                    if not mainPart then mainPart = hitPart end
+        -- ใส่เครื่องมือที่เลือกจาก Backpack ถ้ายังไม่ได้ถือ
+        local wanted = _G.ItemName
+        if not wanted or wanted == "" then
+            -- fallback: หา Tool แรกในกระเป๋าตามประเภทที่เลือก
+            local itemType = _G.SST and _G.SST.Select_Item_Type or "Melee"
+            for _, v in ipairs(LocalPlayer.Backpack:GetChildren()) do
+                if v:IsA("Tool") and (v.ToolTip == itemType or (itemType == "Blox Fruit" and v.ToolTip == "Fruit")) then
+                    wanted = v.Name
+                    _G.ItemName = wanted
+                    break
+                end
+            end
+        end
+        if wanted and wanted ~= "" then
+            local toolInChar = char:FindFirstChild(wanted)
+            if not toolInChar then
+                local toolInBag = LocalPlayer.Backpack:FindFirstChild(wanted)
+                if toolInBag then
+                    pcall(function() humanoid:EquipTool(toolInBag) end)
+                    task.wait() -- รอ 1 frame ให้ Tool ถูกย้ายเข้า Character
                 end
             end
         end
 
-        if mainPart then
-            local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
-            if net then
-                local regAtk = net:FindFirstChild("RE/RegisterAttack")
-                local regHit = net:FindFirstChild("RE/RegisterHit")
-                if regAtk then regAtk:FireServer(0) end
-                if regHit then regHit:FireServer(mainPart, targets) end
+        local tool = char:FindFirstChildOfClass("Tool")
+        local mainPart, targets = GetAttackTargets(hrp)
+        if not mainPart then return false end
+
+        local fired = false
+        local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
+        if net then
+            local regAtk = net:FindFirstChild("RE/RegisterAttack")
+            local regHit = net:FindFirstChild("RE/RegisterHit")
+            if regAtk then
+                pcall(function() regAtk:FireServer(0) end)
+                fired = true
             end
-            if tool then
-                pcall(function() tool:Activate() end)
+            if regHit then
+                pcall(function() regHit:FireServer(mainPart, targets) end)
+                fired = true
             end
         end
+
+        -- Activate Tool เสมอ ถ้าไม่มี remote ก็ยังตีได้
+        if tool then
+            pcall(function() tool:Activate() end)
+            fired = true
+        end
+
+        return fired
     end)
+    return success and attacked == true
 end
 
 
@@ -823,14 +886,30 @@ task.spawn(function()
 end)
 
 -- 2. Fast Attack Loop
-task.spawn(function()
-    while task.wait() do
-        if _G.SST.Auto_Attack then
-            Click()
-            task.wait(_G.SpeedAttack or 0.05)
-        else
-            task.wait(0.2)
-        end
+-- ใช้ Heartbeat และ accum เวลาเอง จึงไม่โดน task.wait clamp
+local attackAccum = 0
+RunService.Heartbeat:Connect(function(dt)
+    if not _G.SST or (not _G.SST.Auto_Attack and not _G.SST.Add_Attack_Manual) then
+        attackAccum = 0
+        return
+    end
+
+    local delay = 0.05
+    local mode = _G.SST.Select_Mode_Attack
+    if mode == "Fast" then
+        delay = 0.01
+    elseif mode == "Normal" then
+        delay = 0.1
+    elseif mode == "Slow" then
+        delay = 0.25
+    end
+    local custom = tonumber(_G.SpeedAttack)
+    if custom and custom > 0 then delay = custom end
+
+    attackAccum = attackAccum + dt
+    if attackAccum >= delay then
+        attackAccum = attackAccum % delay
+        Click()
     end
 end)
 

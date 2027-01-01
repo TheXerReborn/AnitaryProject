@@ -262,6 +262,15 @@ if _G.SST.Select_Mode_Attack == "Fast" then _G.SpeedAttack = 0.01
 elseif _G.SST.Select_Mode_Attack == "Normal" then _G.SpeedAttack = 0.1
 elseif _G.SST.Select_Mode_Attack == "Slow" then _G.SpeedAttack = 0.25 end
 
+-- Fast Attack Hotkey (F): เปิด/ปิดโจมตีเร็วมากชั่วคราว โดยไม่ต้องเปิด Auto Attack
+local UIS = game:GetService("UserInputService")
+UIS.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.F then
+        _G.SST.Add_Attack_Manual = not _G.SST.Add_Attack_Manual
+    end
+end)
+
 PM:AddSliderL("WalkSpeed", 16, 250, savedWalk, function(v)
     _G.SST.Walk_Speed = v
     SS()
