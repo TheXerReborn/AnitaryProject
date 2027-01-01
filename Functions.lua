@@ -386,8 +386,32 @@ function AutoHaki()
     end)
 end
 
--- Fast Attack: หาเป้าหมายที่ใกล้ที่สุดก่อน แล้วค่อยยิง remote + Activate Tool
--- คืนค่า true ถ้ายิงสำเร็จ, false ถ้าไม่มีเป้าหมาย
+-- หา remote โจมตี (Modules.Net ก่อน ถ้าไม่เจอค่อยค้นทั้ง ReplicatedStorage)
+local _cachedAtk, _cachedHit
+local function GetAttackRemotes()
+    if _cachedAtk and _cachedAtk.Parent and _cachedHit and _cachedHit.Parent then
+        return _cachedAtk, _cachedHit
+    end
+    local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
+    if net then
+        local a = net:FindFirstChild("RE/RegisterAttack")
+        local h = net:FindFirstChild("RE/RegisterHit")
+        if a and h then
+            _cachedAtk, _cachedHit = a, h
+            return a, h
+        end
+    end
+    local foundA, foundH
+    for _, d in ipairs(ReplicatedStorage:GetDescendants()) do
+        if d.Name == "RE/RegisterAttack" then foundA = d
+        elseif d.Name == "RE/RegisterHit" then foundH = d end
+    end
+    _cachedAtk, _cachedHit = foundA, foundH
+    return foundA, foundH
+end
+
+-- Fast Attack: เลือกศัตรูทุกตัวใน workspace.Enemies ที่ยังมีชีวิต (แบบเดียวกับโค้ดเก่า)
+-- ส่ง HumanoidRootPart ของตัวใกล้สุดเป็นเป้าหมายหลัก, each entry = { enemy, HumanoidRootPart }
 local function GetAttackTargets(hrp)
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return nil, nil end
@@ -397,31 +421,18 @@ local function GetAttackTargets(hrp)
         local eHrp = enemy:FindFirstChild("HumanoidRootPart")
         local eHum = enemy:FindFirstChild("Humanoid")
         if eHrp and eHum and eHum.Health > 0 then
-            local hitPart = enemy:FindFirstChild("Head") or eHrp
             local dist = (eHrp.Position - hrp.Position).Magnitude
-            -- เอาระยะ 65 เป็นหลัก, 150 เป็นตัวสำรอง
-            if dist <= 150 then
-                table.insert(slots, { enemy = enemy, part = hitPart, dist = dist })
-            end
+            table.insert(slots, { enemy = enemy, part = eHrp, dist = dist })
         end
     end
 
     if #slots == 0 then return nil, nil end
-
     table.sort(slots, function(a, b) return a.dist < b.dist end)
 
     local mainPart = slots[1].part
     local targets = {}
-    -- ส่งทุกตัวที่อยู่ใกล้ (<=65) ถ้ามี ไม่มีก็ส่งตัวที่ใกล้สุด 1 ตัว
-    local anyClose = false
     for _, s in ipairs(slots) do
-        if s.dist <= 65 then
-            anyClose = true
-            table.insert(targets, { s.enemy, s.part })
-        end
-    end
-    if not anyClose then
-        targets = { { slots[1].enemy, mainPart } }
+        table.insert(targets, { s.enemy, s.part })
     end
     return mainPart, targets
 end
@@ -437,9 +448,13 @@ function Click()
         local wanted = _G.ItemName
         local itemType = _G.SST and _G.SST.Select_Item_Type or "Melee"
         local function isRightType(v)
-            return v:IsA("Tool") and (v.ToolTip == itemType or (itemType == "Blox Fruit" and v.ToolTip == "Fruit"))
+            if not v:IsA("Tool") then return false end
+            local tip = v.ToolTip
+            if tip == itemType then return true end
+            if itemType == "Blox Fruit" and (tip == "Fruit" or tip == "Blox Fruit") then return true end
+            return false
         end
-        -- ถ้าไอเทมที่จำไว้ไม่ตรงประเภทที่เลือก (เช่นของที่เลือกหมดหรือเปลี่ยนประเภท) ให้หาใหม่
+        -- ถ้าไอเทมที่จำไว้ไม่ตรงประเภทที่เลือก ให้หาใหม่
         local toolInBag = wanted and wanted ~= "" and LocalPlayer.Backpack:FindFirstChild(wanted) or nil
         local toolInChar = wanted and wanted ~= "" and char:FindFirstChild(wanted) or nil
         local heldTool = char:FindFirstChildOfClass("Tool")
@@ -462,6 +477,12 @@ function Click()
                     end
                 end
             end
+            -- ถ้าไม่เจอของตรงประเภท ให้ถือ Tool ไหนก็ได้ที่ยังมี (กันเซิร์ฟเวอร์ไม่ให้ตีเพราะมือเปล่า)
+            if not wanted then
+                for _, v in ipairs(LocalPlayer.Backpack:GetChildren()) do
+                    if v:IsA("Tool") then wanted = v.Name break end
+                end
+            end
         end
         if wanted and wanted ~= "" then
             local toolInChar = char:FindFirstChild(wanted)
@@ -474,26 +495,22 @@ function Click()
             end
         end
 
-        local tool = char:FindFirstChildOfClass("Tool")
         local mainPart, targets = GetAttackTargets(hrp)
         if not mainPart then return false end
 
         local fired = false
-        local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
-        if net then
-            local regAtk = net:FindFirstChild("RE/RegisterAttack")
-            local regHit = net:FindFirstChild("RE/RegisterHit")
-            if regAtk then
-                pcall(function() regAtk:FireServer(0) end)
-                fired = true
-            end
-            if regHit then
-                pcall(function() regHit:FireServer(mainPart, targets) end)
-                fired = true
-            end
+        local regAtk, regHit = GetAttackRemotes()
+        if regAtk then
+            pcall(function() regAtk:FireServer(1) end)
+            fired = true
+        end
+        if regHit then
+            pcall(function() regHit:FireServer(mainPart, targets) end)
+            fired = true
         end
 
-        -- Activate Tool เสมอ ถ้าไม่มี remote ก็ยังตีได้
+        -- Activate Tool ด้วย (ถ้าไอเทมเป็น Tool จริง)
+        local tool = char:FindFirstChildOfClass("Tool")
         if tool then
             pcall(function() tool:Activate() end)
             fired = true
@@ -1241,14 +1258,9 @@ task.spawn(function()
                 AutoHaki()
                 -- ตีเป้าหมายโดยตรง
                 if (mHrp.Position - hrp.Position).Magnitude <= 150 then
-                    local hitPart = matTarget:FindFirstChild("Head") or mHrp
-                    local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
-                    if net then
-                        local regAtk = net:FindFirstChild("RE/RegisterAttack")
-                        local regHit = net:FindFirstChild("RE/RegisterHit")
-                        if regAtk then pcall(function() regAtk:FireServer(0) end) end
-                        if regHit then pcall(function() regHit:FireServer(hitPart, { { matTarget, hitPart } }) end) end
-                    end
+                    local regAtk, regHit = GetAttackRemotes()
+                    if regAtk then pcall(function() regAtk:FireServer(1) end) end
+                    if regHit then pcall(function() regHit:FireServer(mHrp, { { matTarget, mHrp } }) end) end
                     local held = char and char:FindFirstChildOfClass("Tool")
                     if held then pcall(function() held:Activate() end) end
                     matLastKill = os.clock()
@@ -1334,13 +1346,9 @@ task.spawn(function()
                         if mHrp and mHum and mHum.Health > 0 and (mHrp.Position - hrp.Position).Magnitude <= 150 then
                             Equip(_G.ItemName)
                             AutoHaki()
-                            local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
-                            if net then
-                                local regAtk = net:FindFirstChild("RE/RegisterAttack")
-                                local regHit = net:FindFirstChild("RE/RegisterHit")
-                                if regAtk then pcall(function() regAtk:FireServer(0) end) end
-                                if regHit then pcall(function() regHit:FireServer(hitPart, { { targetMob, hitPart } }) end) end
-                            end
+                            local regAtk, regHit = GetAttackRemotes()
+                            if regAtk then pcall(function() regAtk:FireServer(1) end) end
+                            if regHit then pcall(function() regHit:FireServer(mHrp, { { targetMob, mHrp } }) end) end
                             local held = char and char:FindFirstChildOfClass("Tool")
                             if held then pcall(function() held:Activate() end) end
                         end
