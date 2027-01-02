@@ -197,57 +197,73 @@ local StopTweenFlag  = false
 local NotAutoEquip   = false
 
 -- ฟังก์ชันสลับเซิร์ฟเวอร์ (Server Hop)
+local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
+local LocalPlayer = game:GetService("Players").LocalPlayer
+
+local FILE = "NotSameServers.json"
+local hopping = false
+
 function Hop()
+    if hopping then return end
+    hopping = true
+
     local PlaceID = game.PlaceId
-    local AllIDs = {}
-    local foundAnything = ""
-    local actualHour = os.date("!*t").hour
+    local hour = os.date("!*t").hour
+    local cursor = ""
+    local data
 
     pcall(function()
-        AllIDs = HttpService:JSONDecode(readfile("NotSameServers.json"))
+        data = HttpService:JSONDecode(readfile(FILE))
     end)
-    if #AllIDs == 0 then
-        table.insert(AllIDs, actualHour)
-        pcall(function() writefile("NotSameServers.json", HttpService:JSONEncode(AllIDs)) end)
+    -- ล้างประวัติเมื่อเปลี่ยนชั่วโมง
+    if type(data) ~= "table" or data.hour ~= hour or type(data.ids) ~= "table" then
+        data = { hour = hour, ids = {} }
+    end
+
+    local visited = {}
+    for _, id in ipairs(data.ids) do
+        visited[id] = true
     end
 
     local function TPReturner()
-        local Site
-        if foundAnything == "" then
-            Site = HttpService:JSONDecode(game:HttpGet('https://games.roblox.com/v1/games/' .. PlaceID .. '/servers/0?sortOrder=2&excludeFullGames=true&limit=100'))
-        else
-            Site = HttpService:JSONDecode(game:HttpGet('https://games.roblox.com/v1/games/' .. PlaceID .. '/servers/0?sortOrder=2&excludeFullGames=true&limit=100&cursor=' .. foundAnything))
+        local url = "https://games.roblox.com/v1/games/" .. PlaceID
+            .. "/servers/Public?sortOrder=2&excludeFullGames=true&limit=100"
+        if cursor ~= "" then
+            url = url .. "&cursor=" .. cursor
         end
-        if Site.nextPageCursor and Site.nextPageCursor ~= "null" and Site.nextPageCursor ~= nil then
-            foundAnything = Site.nextPageCursor
-        end
-        for _, server in pairs(Site.data) do
-            local Possible = true
-            if server.maxPlayers > server.playing and server.id ~= game.JobId then
-                for _, Existing in pairs(AllIDs) do
-                    if tostring(server.id) == tostring(Existing) then
-                        Possible = false
-                    end
-                end
-                if Possible then
-                    table.insert(AllIDs, server.id)
-                    pcall(function() writefile("NotSameServers.json", HttpService:JSONEncode(AllIDs)) end)
+
+        local site = HttpService:JSONDecode(game:HttpGet(url))
+        assert(site.data, "โหลดรายชื่อเซิร์ฟไม่ได้ (อาจโดน rate limit)")
+
+        for _, server in ipairs(site.data) do
+            if server.id ~= game.JobId and not visited[server.id]
+                and server.playing and server.playing < server.maxPlayers then
+                visited[server.id] = true
+                table.insert(data.ids, server.id)
+                pcall(function() writefile(FILE, HttpService:JSONEncode(data)) end)
+                pcall(function()
                     TeleportService:TeleportToPlaceInstance(PlaceID, server.id, LocalPlayer)
-                    task.wait(4)
-                end
+                end)
+                task.wait(4)
             end
         end
+
+        -- ไม่มีหน้าถัดไปให้กลับไปหน้าแรก
+        cursor = type(site.nextPageCursor) == "string" and site.nextPageCursor or ""
     end
-    while task.wait() do
-        pcall(TPReturner)
+
+    while true do
+        local ok, err = pcall(TPReturner)
+        if not ok then warn("Hop:", err) end
+        task.wait(ok and 2 or 10)
     end
 end
 
--- ฟังก์ชัน Rejoin เซิร์ฟเวอร์เดิม
+-- Rejoin เซิร์ฟเวอร์เดิม
 function Rejoin()
-    TeleportService:Teleport(game.PlaceId, LocalPlayer)
+    TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
 end
-
 -- ฟังก์ชันหยุด Tween
 function StopTween()
     StopTweenFlag = true
@@ -383,7 +399,6 @@ function AutoHaki()
     end)
 end
 
--- หา remote โจมตี (Modules.Net ก่อน ถ้าไม่เจอค่อยค้นทั้ง ReplicatedStorage)
 local _cachedAtk, _cachedHit
 local function GetAttackRemotes()
     if _cachedAtk and _cachedAtk.Parent and _cachedHit and _cachedHit.Parent then
@@ -407,14 +422,11 @@ local function GetAttackRemotes()
     return foundA, foundH
 end
 
--- Fast Attack: เลือกศัตรูทุกตัวใน workspace.Enemies ที่ยังมีชีวิต (แบบเดียวกับโค้ดเก่า)
--- ส่ง HumanoidRootPart ของตัวใกล้สุดเป็นเป้าหมายหลัก, each entry = { enemy, HumanoidRootPart }
 local function GetAttackTargets(hrp)
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return nil, nil end
 
-    -- ระยะที่ยอมส่งเป็นเป้าหมาย (กันส่งมอนไกลทั้งแมพจนเซิร์ฟเวอร์ไม่รับ)
-    local maxRange = math.max(50, _G.SST and _G.SST.Distance_For_Tp or 150)
+    local maxRange = 60
     local slots = {}
     for _, enemy in ipairs(enemies:GetChildren()) do
         local eHrp = enemy:FindFirstChild("HumanoidRootPart")
@@ -430,12 +442,16 @@ local function GetAttackTargets(hrp)
     if #slots == 0 then return nil, nil end
     table.sort(slots, function(a, b) return a.dist < b.dist end)
 
-    -- เป้าหมายหลักใช้ Head (เซิร์ฟเวอร์เกมตรวจ từ Head) ถ้าไม่มีค่อยใช้ HumanoidRootPart
-    local nearest = slots[1].enemy
-    local mainPart = nearest:FindFirstChild("Head") or slots[1].part
+    -- ตัวใกล้สุดเป็นเป้าหลัก ที่เหลือใส่ใน targets (ไม่ซ้ำกัน)
+    local mainPart
     local targets = {}
-    for _, s in ipairs(slots) do
-        table.insert(targets, { s.enemy, s.part })
+    for i, s in ipairs(slots) do
+        local part = s.enemy:FindFirstChild("Head") or s.part
+        if i == 1 then
+            mainPart = part
+        else
+            table.insert(targets, { s.enemy, part })
+        end
     end
     return mainPart, targets
 end
@@ -447,37 +463,25 @@ function Click()
         local humanoid = char and char:FindFirstChild("Humanoid")
         if not char or not hrp or not humanoid then return false end
 
-        -- Fast Attack: ไม่สวม/เปลี่ยนอาวุธให้เอง แค่เช็คว่าถือของอยู่ไหม
-        local tool = char:FindFirstChildOfClass("Tool")
-        if not tool then return false end
+        if not char:FindFirstChildOfClass("Tool") then return false end
 
         local mainPart, targets = GetAttackTargets(hrp)
         if not mainPart then return false end
 
-        local fired = false
         local regAtk, regHit = GetAttackRemotes()
-        if regAtk then
-            pcall(function() regAtk:FireServer(1) end)
-            fired = true
-        end
-        if regHit then
-            -- ยิงรวมทุกตัวในครั้งเดียว
-            pcall(function() regHit:FireServer(mainPart, targets) end)
-            -- แล้วยิงแยกเป็นรายตัวด้วย Head ของแต่ละตัว เผื่อเซิร์ฟเวอร์รับเป้าหมายเดียวต่อครั้ง
-            for i = 1, #targets do
-                local e, p = targets[i][1], targets[i][2]
-                local eh = e:FindFirstChild("Head") or p
-                pcall(function() regHit:FireServer(eh, { { e, p } }) end)
-            end
-            fired = true
+        if not regAtk or not regHit then
+            warn("ไม่เจอ remote โจมตี")
+            return false
         end
 
-        return fired
+        print("main:", mainPart.Parent.Name, "others:", #targets) -- ลบได้เมื่อเทสเสร็จ
+        regAtk:FireServer(0)
+        regHit:FireServer(mainPart, targets)
+        return true
     end)
+    if not success then warn("Click:", attacked) end
     return success and attacked == true
 end
-
-
 -- ================================================================
 -- [PART 6] QUEST & FARMING DATABASE
 -- ================================================================
