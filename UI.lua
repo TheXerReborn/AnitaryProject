@@ -259,7 +259,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     local pill = Instance.new("Frame", IDekhere_Hub)
                     pill.Name = "RestoreButton"
                     pill.AnchorPoint = Vector2.new(0.5, 0)
-                    pill.Size = UDim2.new(0, 264, 0, 44)
+                    pill.Size = UDim2.new(0, 340, 0, 44)
                     pill.Position = UDim2.new(0.5, 0, 0, 6)
                     pill.BackgroundColor3 = Color3.fromRGB(12, 12, 14)
                     pill.ClipsDescendants = true
@@ -304,7 +304,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     pLbl.Name = "StatusLabel"
                     pLbl.BackgroundTransparency = 1
                     pLbl.Position = UDim2.new(0, 32, 0, 0)
-                    pLbl.Size = UDim2.new(0.6, -32, 1, 0)
+                    pLbl.Size = UDim2.new(1, -148, 1, 0)
                     pLbl.Font = Enum.Font.GothamMedium
                     pLbl.Text = (islandStatus ~= "" and islandStatus or hubName)
                     pLbl.TextColor3 = Color3.fromRGB(245, 245, 248)
@@ -317,8 +317,8 @@ function Update:AddWindow(hubName, logo, keybind)
                     statsLbl.Name = "StatsLabel"
                     statsLbl.BackgroundTransparency = 1
                     statsLbl.AnchorPoint = Vector2.new(1, 0.5)
-                    statsLbl.Position = UDim2.new(1, -18, 0.5, 0)
-                    statsLbl.Size = UDim2.new(0.4, -18, 1, 0)
+                    statsLbl.Position = UDim2.new(1, -16, 0.5, 0)
+                    statsLbl.Size = UDim2.new(0, 104, 1, 0)
                     statsLbl.Font = Enum.Font.Code
                     statsLbl.Text = "-- FPS"
                     statsLbl.TextColor3 = Color3.fromRGB(165, 168, 178)
@@ -330,7 +330,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     local divider = Instance.new("Frame", header)
                     divider.Name = "Divider"
                     divider.AnchorPoint = Vector2.new(1, 0.5)
-                    divider.Position = UDim2.new(1, -86, 0.5, 0)
+                    divider.Position = UDim2.new(1, -124, 0.5, 0)
                     divider.Size = UDim2.new(0, 1, 0, 18)
                     divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
                     divider.BackgroundTransparency = 0.85
@@ -341,7 +341,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     local atkIcon = Instance.new("Frame", header)
                     atkIcon.Name = "AtkIcon"
                     atkIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-                    atkIcon.Position = UDim2.new(1, -96, 0.5, 0)
+                    atkIcon.Position = UDim2.new(1, -134, 0.5, 0)
                     atkIcon.Size = UDim2.new(0, 13, 0, 13)
                     atkIcon.BackgroundTransparency = 1
                     atkIcon.Visible = false
@@ -397,14 +397,14 @@ function Update:AddWindow(hubName, logo, keybind)
                         islandEvent = { text = tostring(text), untilTime = os.clock() + 1.6 }
                         refreshIsland()
                         TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                            Size = UDim2.new(0, 336, 0, 44)
+                            Size = UDim2.new(0, 396, 0, 44)
                         }):Play()
                         task.delay(1.6, function()
                             if pill and pill.Parent and islandEvent and os.clock() >= islandEvent.untilTime then
                                 islandEvent = nil
                                 refreshIsland()
                                 TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-                                    Size = UDim2.new(0, 264, 0, 44)
+                                    Size = UDim2.new(0, 340, 0, 44)
                                 }):Play()
                             end
                         end)
@@ -441,7 +441,7 @@ function Update:AddWindow(hubName, logo, keybind)
                             atkIcon.Visible = false
                         else
                             pLbl.Text = (islandStatus ~= "" and islandStatus or hubName)
-                            pLbl.Size = UDim2.new(0.6, -32, 1, 0)
+                            pLbl.Size = UDim2.new(1, -148, 1, 0)
                             statsLbl.Visible = true
                             divider.Visible = true
                             atkIcon.Visible = _G.SST and _G.SST.Auto_Attack == true
@@ -534,7 +534,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     end)
 
                     TweenService:Create(pill, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                        Size = UDim2.new(0, 264, 0, 44)
+                        Size = UDim2.new(0, 340, 0, 44)
                     }):Play()
                     refreshIsland()
                 end)
@@ -588,28 +588,19 @@ function Update:AddWindow(hubName, logo, keybind)
                     dockLbl.Visible = false
                     dockLbl.ZIndex = 10000
 
-                    -- วงแหวนจุดรอบ Mini แสดงเปอร์เซ็นต์ HP และสีตามสถานะฟาร์ม
-                    local miniRing = Instance.new("Frame", IDekhere_Hub)
+                    -- วงแหวนบางรอบ Mini: สีตามสถานะฟาร์ม (เต็มวง เนียน ไม่หมุน)
+                    local miniRing = Instance.new("Frame", restoreBtn)
                     miniRing.Name = "MiniRing"
                     miniRing.AnchorPoint = Vector2.new(0.5, 0.5)
-                    miniRing.Size = UDim2.new(0, 62, 0, 62)
+                    miniRing.Position = UDim2.new(0.5, 0, 0.5, 0)
+                    miniRing.Size = UDim2.new(0, 55, 0, 55)
                     miniRing.BackgroundTransparency = 1
                     miniRing.ZIndex = 9998
-                    local ringDots = {}
-                    local ringCount = 20
-                    for i = 1, ringCount do
-                        local ang = -math.pi / 2 + (i - 1) * (2 * math.pi / ringCount)
-                        local d = Instance.new("Frame", miniRing)
-                        d.AnchorPoint = Vector2.new(0.5, 0.5)
-                        d.Position = UDim2.new(0.5, math.cos(ang) * 29, 0.5, math.sin(ang) * 29)
-                        d.Size = UDim2.new(0, 3, 0, 3)
-                        d.BackgroundColor3 = Color3.fromRGB(52, 199, 89)
-                        d.BackgroundTransparency = 1
-                        d.BorderSizePixel = 0
-                        d.ZIndex = 9998
-                        Instance.new("UICorner", d).CornerRadius = UDim.new(1, 0)
-                        ringDots[i] = d
-                    end
+                    Instance.new("UICorner", miniRing).CornerRadius = UDim.new(1, 0)
+                    local ringStroke = Instance.new("UIStroke", miniRing)
+                    ringStroke.Color = Color3.fromRGB(52, 199, 89)
+                    ringStroke.Thickness = 1.5
+                    ringStroke.Transparency = 0.25
 
                     -- ลูกเล่น Mini: ป๊อปตอนชี้, ยุบตอนกด, โยกเบา ๆ, ขอบเรืองแสงตามสถานะ, ป้ายตัวเลขฟีเจอร์ที่เปิด
                     local baseSize = 45
@@ -766,7 +757,6 @@ function Update:AddWindow(hubName, logo, keybind)
 
                     -- ปุ่มโยกเบา ๆ ขอบเรืองแสงตามสถานะ ตัวเลขอัปเดตทุกวินาที
                     task.spawn(function()
-                        local tilt = 1
                         while restoreBtn and restoreBtn.Parent do
                             local n = countActive()
                             badge.Visible = (n > 0) and not docked
@@ -778,22 +768,13 @@ function Update:AddWindow(hubName, logo, keybind)
                             TweenService:Create(s, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
                                 Transparency = n > 0 and 0 or 0.55
                             }):Play()
-                            if not hovered and not docked then
-                                tilt = -tilt
-                                TweenService:Create(restoreBtn, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                                    Rotation = 5 * tilt
-                                }):Play()
-                            end
                             task.wait(0.9)
                         end
                     end)
 
-                    -- วงแหวนจุดรอบ Mini: HP% + สีตามสถานะ + หมุนช้า ๆ ตอนฟาร์ม
+                    -- วงแหวนบางรอบ Mini: สีตามสถานะฟาร์ม
                     task.spawn(function()
                         while restoreBtn and restoreBtn.Parent do
-                            local ap = restoreBtn.AbsolutePosition
-                            local sz = restoreBtn.AbsoluteSize
-                            miniRing.Position = UDim2.new(0, ap.X + sz.X / 2, 0, ap.Y + sz.Y / 2)
                             miniRing.Visible = not docked
                             local n = countActive()
                             local waiting = _G.HubFarmState == "wait"
@@ -805,30 +786,9 @@ function Update:AddWindow(hubName, logo, keybind)
                             else
                                 col = Color3.fromRGB(52, 199, 89)
                             end
-                            local ratio = 0
-                            pcall(function()
-                                local char = game:GetService("Players").LocalPlayer.Character
-                                local hum = char and char:FindFirstChildOfClass("Humanoid")
-                                if hum and hum.MaxHealth > 0 then
-                                    ratio = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
-                                end
-                            end)
-                            local lit = math.ceil(ratio * ringCount)
-                            local t = os.clock()
-                            for i, d in ipairs(ringDots) do
-                                if i <= lit then
-                                    d.BackgroundColor3 = col
-                                    d.BackgroundTransparency = (n > 0) and (0.15 + 0.25 * (0.5 + 0.5 * math.sin(t * 4 + i * 0.4))) or 0.25
-                                else
-                                    d.BackgroundTransparency = 1
-                                end
-                            end
-                            if n > 0 and not docked then
-                                miniRing.Rotation = (miniRing.Rotation + 1.5) % 360
-                            elseif not docked then
-                                miniRing.Rotation = 0
-                            end
-                            task.wait(0.06)
+                            ringStroke.Color = col
+                            ringStroke.Transparency = (n > 0) and 0.15 or 0.55
+                            task.wait(0.25)
                         end
                         if miniRing then miniRing:Destroy() end
                     end)
@@ -1026,13 +986,13 @@ function Update:AddWindow(hubName, logo, keybind)
                 local oldText = lbl.Text
                 lbl.Text = tostring(msg or title)
                 TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                    Size = UDim2.new(0, 330, 0, 46)
+                    Size = UDim2.new(0, 400, 0, 46)
                 }):Play()
                 task.wait(duration)
                 if pill and pill.Parent and lbl and lbl.Parent then
                     if islandApi.refresh then islandApi.refresh() else lbl.Text = (islandStatus ~= "" and islandStatus or oldText) end
                     TweenService:Create(pill, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-                        Size = UDim2.new(0, 264, 0, 44)
+                        Size = UDim2.new(0, 340, 0, 44)
                     }):Play()
                 end
                 return
