@@ -24,6 +24,7 @@ local Hop           = Core.Hop
 local Rejoin        = Core.Rejoin
 local World1        = Core.World1
 local World2        = Core.World2
+local World3        = Core.World3
 local MatList       = Core.MatList
 local BossList      = Core.BossList
 local SwordList     = Core.SwordList
@@ -37,22 +38,33 @@ _G.FarmStats = Core.FarmStats
 -- ================================================================
 local HubUI = Update:AddWindow("IDekhere Hub", "", Enum.KeyCode.RightControl)
 
+local DB = HubUI:AddTab("Dashboard", "")
 local MS = HubUI:AddTab("Main - Setting", "")
 local IE = HubUI:AddTab("Item - Event", "")
 local RS = HubUI:AddTab("Race - Sea", "")
-local TR = HubUI:AddTab("Teleport", "")
 local FS = HubUI:AddTab("Fruit - Shop", "")
 local PM = HubUI:AddTab("Player - Misc", "")
 
 -- ----------------------------------------------------------------
+-- TAB 0: DASHBOARD (หน้าแรก)
+-- ----------------------------------------------------------------
+DB:AddSeperatorL("Player")
+local dbPlayer = DB:AddLabelL("Player: --")
+local dbLevel  = DB:AddLabelL("Level: --")
+local dbExp    = DB:AddLabelL("EXP: --")
+local dbQuest  = DB:AddLabelL("Quest: --")
+local dbSea    = DB:AddLabelL("Sea: --")
+
+DB:AddSeperatorR("Farm Status")
+local dbState  = DB:AddLabelR("State: Idle")
+local dbActive = DB:AddLabelR("Active: 0")
+local dbKills  = DB:AddLabelR("Kills: 0")
+local dbTime   = DB:AddLabelR("Farm Time: 00:00")
+local dbIsland = DB:AddLabelR("Island: --")
+
+-- ----------------------------------------------------------------
 -- TAB 1: MAIN - SETTING
 -- ----------------------------------------------------------------
-MS:AddSeperatorL("Info")
-MS:AddLabelL("Welcome To IDekhere Hub")
-MS:AddLabelL("Game: Blox Fruits")
-MS:AddLabelL("Date: " .. os.date("%d %B %Y"))
-MS:AddLineL()
-
 MS:AddSeperatorL("Farm Level")
 MS:AddToggleL("Auto Farm Level", _G.SST.Auto_Farm_Level, function(vu)
     _G.SST.Auto_Farm_Level = vu
@@ -248,90 +260,6 @@ RS:AddToggleL("Auto Activate Race V4", _G.SST.Auto_Activate_RaceV4_Ability, func
 end)
 
 -- ----------------------------------------------------------------
--- TAB 3.5: TELEPORT (ISLAND / WAYPOINT / FARM)
--- ----------------------------------------------------------------
-local currentSea = World2 and 2 or (World3 and 3 or 1)
-local IslandList = Core.IslandList[currentSea] or {}
-
--- คอลัมน์ซ้าย: เกาะ + เควส
-TR:AddSeperatorL("Island Teleport")
-TR:AddDropdownL("Select Island", IslandList, _G.SST.Select_Island, function(v)
-    _G.SST.Select_Island = v
-    SS()
-end)
-
--- เก็บฟังก์ชันไว้ให้ปุ่ม Island บน Dynamic Island เรียกใช้
-_G.HubTeleportIsland = function()
-    if Core.TeleportIsland() then
-        HubUI:Notify("Teleport", "ไปที่ " .. tostring(_G.SST.Select_Island), 1.8)
-        return true
-    else
-        HubUI:Notify("Teleport", "กรุณาเลือกเกาะก่อน (Select Island)", 2.5)
-        return false
-    end
-end
-
-TR:AddButtonL("Teleport to Island", function()
-    _G.HubTeleportIsland()
-end)
-
-TR:AddButtonL("Return to Boat / Dock", function()
-    if Core.ReturnToBoat() then
-        HubUI:Notify("Teleport", "กลับเรือ / จุดเกิดแล้ว", 1.8)
-    else
-        HubUI:Notify("Teleport", "ไม่พบเรือและจุดเกิด", 2.5)
-    end
-end)
-
-TR:AddSeperatorL("Island Farm")
-TR:AddToggleL("Auto Chest on Island", _G.SST.Auto_Chest_Island, function(v)
-    _G.SST.Auto_Chest_Island = v
-    SS()
-    if not v then StopTween() end
-    if v then
-        if not _G.SST.Select_Island or _G.SST.Select_Island == "" then
-            HubUI:Notify("Auto Chest on Island", "กรุณาเลือกเกาะก่อน (Select Island)", 3)
-        else
-            Core.TeleportIsland()
-        end
-    end
-end)
-
-TR:AddToggleL("Auto Collect Fruit", _G.SST.Auto_Collect_Fruit, function(v)
-    _G.SST.Auto_Collect_Fruit = v
-    SS()
-    if not v then StopTween() end
-end)
-
-TR:AddSeperatorL("Quest (ตามเลเวล)")
-TR:AddButtonL("Snap จุดเกิดมอน", function()
-    if Core.SnapSpawnPoint() then
-        HubUI:Notify("Quest", "ไปจุดเกิดมอนของเควสนี้แล้ว", 1.8)
-    end
-end)
-
-TR:AddButtonL("Snap จุดรับเควส", function()
-    if Core.SnapQuestPoint() then
-        HubUI:Notify("Quest", "ไปจุดรับเควสแล้ว", 1.8)
-    end
-end)
-
--- คอลัมน์ขวา: Waypoint
-TR:AddSeperatorR("Waypoint")
-TR:AddButtonR("Save Waypoint (จุดที่ยืน)", function()
-    if Core.SaveWaypoint() then
-        HubUI:Notify("Waypoint", "บันทึกจุดนี้แล้ว", 1.8)
-    end
-end)
-
-TR:AddButtonR("Go to Waypoint", function()
-    if not Core.GoWaypoint() then
-        HubUI:Notify("Waypoint", "ยังไม่มีจุดที่บันทึกไว้", 2.5)
-    end
-end)
-
-
--- ----------------------------------------------------------------
 -- TAB 4: FRUIT & SHOP
 -- ----------------------------------------------------------------
 FS:AddSeperatorL("Devil Fruit Actions")
@@ -521,6 +449,31 @@ task.spawn(function()
                 Stats.kills = 0
                 HubUI:SetIslandStatus("")
             end
+
+            -- อัปเดตหน้า Dashboard
+            local plr = game:GetService("Players").LocalPlayer
+            dbPlayer:Set("Player: " .. tostring(plr.Name))
+            local data = plr.Data
+            local lv = data.Level.Value
+            local exp = data.Exp.Value
+            local need = math.max(1, math.ceil(2 * (lv ^ 2.3) + 84))
+            local pct = math.floor(math.clamp(exp / need, 0, 1) * 100)
+            dbLevel:Set("Level: " .. tostring(lv))
+            dbExp:Set("EXP: " .. tostring(exp) .. " / " .. tostring(need) .. " (" .. pct .. "%)")
+            local q = _G.CurrentQuest
+            dbQuest:Set("Quest: " .. ((q and q.Mon) and (tostring(q.Mon) .. " (Q" .. tostring(q.Level or "-") .. ")") or "--"))
+            dbSea:Set("Sea: " .. (World2 and "Second Sea" or (World3 and "Third Sea" or "First Sea")))
+            local n = 0
+            for _, k in ipairs({ "Auto_Farm_Level", "Auto_Farm_Material", "Auto_Chest", "Auto_Chest_Island", "Auto_Collect_Fruit", "Auto_Attack" }) do
+                if _G.SST[k] then n = n + 1 end
+            end
+            dbActive:Set("Active: " .. tostring(n))
+            dbState:Set("State: " .. (n > 0 and (_G.HubFarmState == "wait" and "Waiting" or "Farming") or "Idle"))
+            dbKills:Set("Kills: " .. tostring(Stats.kills or 0))
+            local ft = 0
+            if Stats.startTime and Stats.startTime > 0 then ft = math.max(0, os.clock() - Stats.startTime) end
+            dbTime:Set("Farm Time: " .. FormatFarmTime(ft))
+            dbIsland:Set("Now: " .. tostring(active or "Idle"))
         end)
     end
 end)

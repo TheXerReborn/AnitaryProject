@@ -259,7 +259,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     local pill = Instance.new("Frame", IDekhere_Hub)
                     pill.Name = "RestoreButton"
                     pill.AnchorPoint = Vector2.new(0.5, 0)
-                    pill.Size = UDim2.new(0, 340, 0, 44)
+                    pill.Size = UDim2.new(0, 360, 0, 44)
                     pill.Position = UDim2.new(0.5, 0, 0, 6)
                     pill.BackgroundColor3 = Color3.fromRGB(12, 12, 14)
                     pill.ClipsDescendants = true
@@ -326,40 +326,38 @@ function Update:AddWindow(hubName, logo, keybind)
                     statsLbl.TextXAlignment = Enum.TextXAlignment.Right
                     statsLbl.ZIndex = 10001
 
-                    -- เส้นคั่นบาง ๆ ระหว่างชื่อกับสถิติ
+                    -- เส้นคั่นบาง ๆ ระหว่างชื่อกับสถิติ (ปิดไว้ ไม่ใช้แล้ว)
                     local divider = Instance.new("Frame", header)
                     divider.Name = "Divider"
                     divider.AnchorPoint = Vector2.new(1, 0.5)
-                    divider.Position = UDim2.new(1, -124, 0.5, 0)
+                    divider.Position = UDim2.new(1, -120, 0.5, 0)
                     divider.Size = UDim2.new(0, 1, 0, 18)
                     divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
                     divider.BackgroundTransparency = 0.85
                     divider.BorderSizePixel = 0
+                    divider.Visible = false
                     divider.ZIndex = 10001
 
-                    -- ไอคอนดาบกระพริบตอน Fast Attack ทำงาน
+                    -- ป้าย ATK กระพริบตอน Fast Attack ทำงาน
                     local atkIcon = Instance.new("Frame", header)
                     atkIcon.Name = "AtkIcon"
                     atkIcon.AnchorPoint = Vector2.new(0.5, 0.5)
                     atkIcon.Position = UDim2.new(1, -134, 0.5, 0)
-                    atkIcon.Size = UDim2.new(0, 13, 0, 13)
-                    atkIcon.BackgroundTransparency = 1
+                    atkIcon.Size = UDim2.new(0, 26, 0, 16)
+                    atkIcon.BackgroundColor3 = Color3.fromRGB(52, 199, 89)
+                    atkIcon.BackgroundTransparency = 0.15
+                    atkIcon.BorderSizePixel = 0
                     atkIcon.Visible = false
                     atkIcon.ZIndex = 10001
-                    local atkBars = {}
-                    for _, rot in ipairs({ 45, -45 }) do
-                        local bar = Instance.new("Frame", atkIcon)
-                        bar.AnchorPoint = Vector2.new(0.5, 0.5)
-                        bar.Position = UDim2.new(0.5, 0, 0.5, 0)
-                        bar.Size = UDim2.new(0, 13, 0, 2)
-                        bar.BackgroundColor3 = Color3.fromRGB(225, 228, 236)
-                        bar.BorderSizePixel = 0
-                        bar.Rotation = rot
-                        bar.BackgroundTransparency = 1
-                        bar.ZIndex = 10001
-                        Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
-                        table.insert(atkBars, bar)
-                    end
+                    Instance.new("UICorner", atkIcon).CornerRadius = UDim.new(0, 4)
+                    local atkLbl = Instance.new("TextLabel", atkIcon)
+                    atkLbl.Size = UDim2.new(1, 0, 1, 0)
+                    atkLbl.BackgroundTransparency = 1
+                    atkLbl.Text = "ATK"
+                    atkLbl.Font = Enum.Font.GothamBold
+                    atkLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+                    atkLbl.TextSize = 9
+                    atkLbl.ZIndex = 10002
 
                     -- แถบ EXP บาง ๆ ใต้แคปซูล
                     local expBg = Instance.new("Frame", pill)
@@ -397,14 +395,14 @@ function Update:AddWindow(hubName, logo, keybind)
                         islandEvent = { text = tostring(text), untilTime = os.clock() + 1.6 }
                         refreshIsland()
                         TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                            Size = UDim2.new(0, 396, 0, 44)
+                            Size = UDim2.new(0, 416, 0, 44)
                         }):Play()
                         task.delay(1.6, function()
                             if pill and pill.Parent and islandEvent and os.clock() >= islandEvent.untilTime then
                                 islandEvent = nil
                                 refreshIsland()
                                 TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-                                    Size = UDim2.new(0, 340, 0, 44)
+                                    Size = UDim2.new(0, 360, 0, 44)
                                 }):Play()
                             end
                         end)
@@ -415,7 +413,7 @@ function Update:AddWindow(hubName, logo, keybind)
                         if not pill or not pill.Parent then return end
                         if islandEvent then
                             pLbl.Text = islandEvent.text
-                            pLbl.Size = UDim2.new(1, -48, 1, 0)
+                            pLbl.Size = UDim2.new(1, -152, 1, 0)
                             statsLbl.Visible = false
                             divider.Visible = false
                             atkIcon.Visible = false
@@ -429,21 +427,21 @@ function Update:AddWindow(hubName, logo, keybind)
                             local q = _G.CurrentQuest
                             local qText = (q and q.Mon) and (tostring(q.Mon) .. " (Q" .. tostring(q.Level or "") .. ")") or "Quest --"
                             pLbl.Text = "Lv " .. tostring(lv) .. " • " .. qText
-                            pLbl.Size = UDim2.new(1, -48, 1, 0)
+                            pLbl.Size = UDim2.new(1, -152, 1, 0)
                             statsLbl.Visible = false
                             divider.Visible = false
                             atkIcon.Visible = false
                         elseif islandView == 3 then
                             pLbl.Text = tostring(islandFps) .. " FPS • " .. tostring(islandPing) .. " ms"
-                            pLbl.Size = UDim2.new(1, -48, 1, 0)
+                            pLbl.Size = UDim2.new(1, -152, 1, 0)
                             statsLbl.Visible = false
                             divider.Visible = false
                             atkIcon.Visible = false
                         else
                             pLbl.Text = (islandStatus ~= "" and islandStatus or hubName)
-                            pLbl.Size = UDim2.new(1, -148, 1, 0)
+                            pLbl.Size = UDim2.new(1, -152, 1, 0)
                             statsLbl.Visible = true
-                            divider.Visible = true
+                            divider.Visible = false
                             atkIcon.Visible = _G.SST and _G.SST.Auto_Attack == true
                         end
                         -- อัปเดตแถบ EXP: ค่าที่ต้องใช้ต่อเลเวล = ceil(2 * L^2.3 + 84)
@@ -471,9 +469,7 @@ function Update:AddWindow(hubName, logo, keybind)
                             if islandView == 1 and atkOn and not islandEvent then
                                 atkIcon.Visible = true
                                 blinkFlip = not blinkFlip
-                                for _, bar in ipairs(atkBars) do
-                                    bar.BackgroundTransparency = blinkFlip and 0.1 or 0.75
-                                end
+                                atkIcon.BackgroundTransparency = blinkFlip and 0.1 or 0.45
                             else
                                 atkIcon.Visible = false
                             end
@@ -534,7 +530,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     end)
 
                     TweenService:Create(pill, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                        Size = UDim2.new(0, 340, 0, 44)
+                        Size = UDim2.new(0, 360, 0, 44)
                     }):Play()
                     refreshIsland()
                 end)
@@ -986,13 +982,13 @@ function Update:AddWindow(hubName, logo, keybind)
                 local oldText = lbl.Text
                 lbl.Text = tostring(msg or title)
                 TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                    Size = UDim2.new(0, 400, 0, 46)
+                    Size = UDim2.new(0, 420, 0, 46)
                 }):Play()
                 task.wait(duration)
                 if pill and pill.Parent and lbl and lbl.Parent then
                     if islandApi.refresh then islandApi.refresh() else lbl.Text = (islandStatus ~= "" and islandStatus or oldText) end
                     TweenService:Create(pill, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-                        Size = UDim2.new(0, 340, 0, 44)
+                        Size = UDim2.new(0, 360, 0, 44)
                     }):Play()
                 end
                 return
