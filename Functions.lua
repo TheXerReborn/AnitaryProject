@@ -1203,6 +1203,7 @@ task.spawn(function()
                 elseif dist < 8 then
                     Tween(PosEnemy * CFrame.new(0, 10, 12))
                 end
+                Equip(_G.ItemName)
                 AutoHaki()
                 -- ตีเป้าหมายโดยตรง
                 if (mHrp.Position - hrp.Position).Magnitude <= 150 then
@@ -1294,6 +1295,7 @@ task.spawn(function()
                         local mHum = targetMob:FindFirstChild("Humanoid")
                         local hitPart = targetMob:FindFirstChild("Head") or mHrp
                         if mHrp and mHum and mHum.Health > 0 and (mHrp.Position - hrp.Position).Magnitude <= 150 then
+                            Equip(_G.ItemName)
                             AutoHaki()
                             local regAtk, regHit = GetAttackRemotes()
                             if regAtk then pcall(function() regAtk:FireServer(1) end) end
@@ -1304,6 +1306,7 @@ task.spawn(function()
                     end
                     repeat
                         task.wait()
+                        Equip(_G.ItemName)
                         AutoHaki()
                         if targetMob:FindFirstChild("HumanoidRootPart") and targetMob:FindFirstChild("Humanoid") then
                             local farmPos = targetMob.HumanoidRootPart.CFrame * CFrame.new(_G.SST.Pos_X or 0, _G.SST.Pos_Y or 25, _G.SST.Pos_Z or 0)
