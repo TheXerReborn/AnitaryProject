@@ -97,6 +97,7 @@ local defaultSettings = {
     Auto_Chest                  = false,
     Auto_Quest                  = false,
     Select_Raid_Chip            = "Flame",
+    Auto_Raid                   = false,
     Kill_Aura                   = false,
     Kill_Aura_Radius            = 150,
     Auto_Farm_Money             = false,
@@ -1987,7 +1988,7 @@ local RaidLobby = {
 local function BuyRaidChip(chip)
     chip = chip or _G.SST.Select_Raid_Chip or "Flame"
     local ok, res = pcall(function()
-        return ReplicatedStorage.Remotes.CommF_:InvokeServer("RaidsNpc", "Select", chip)
+        return ReplicatedStorage.Remotes.CommF_:InvokeServer("RaidsNpc", "Select", chip, "Beli", nil)
     end)
     return ok, res
 end
@@ -2039,6 +2040,243 @@ local function TeleportRaidIsland()
     SnapTo(target.CFrame + Vector3.new(0, 30, 0))
     return true
 end
+
+-- ================================================================
+-- AUTO RAID
+-- จัดการให้ทุกอย่าง: ซื้อ chip -> ไปห้อง Raid -> กดเริ่ม -> ตีทุกเกาะจนจบ
+-- ================================================================
+local RaidState = { state = "idle", clearedAt = 0, lastMsg = 0, lastBuy = 0, lastClick = 0, lastIsland = 0, doneAt = 0 }
+
+local function RaidNotify(msg, dur)
+    pcall(function()
+        if HubUI and HubUI.Notify then HubUI:Notify("Auto Raid", msg, dur or 3) end
+    end)
+end
+
+-- มี Microchip อยู่ในกระเป๋าหรือมือ
+local function HasRaidChip()
+    local function scan(container)
+        if not container then return false end
+        for _, item in ipairs(container:GetChildren()) do
+            if string.find(string.lower(tostring(item.Name)), "microchip", 1, true) then return true end
+        end
+        return false
+    end
+    local char = LocalPlayer.Character
+    return scan(LocalPlayer:FindFirstChild("Backpack")) or scan(char)
+end
+
+-- เกาะ Raid ปัจจุบัน = เกาะเลขมากสุดที่อยู่ใกล้ผู้เล่น (Island 1..5)
+local function GetRaidIsland()
+    local locs = GetLocationFolder()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not locs or not hrp then return nil, 0 end
+    for i = 5, 1, -1 do
+        local part = locs:FindFirstChild("Island " .. i)
+        if part and part:IsA("BasePart") and (part.Position - hrp.Position).Magnitude <= 3500 then
+            return part, i
+        end
+    end
+    return nil, 0
+end
+
+-- เช็คว่ากำลังอยู่ใน Raid (ใช้ตัวจับเวลาบนจอของเกม)
+local function IsInRaid()
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    local main = pg and pg:FindFirstChild("Main")
+    local hud = main and main:FindFirstChild("TopHUDList")
+    local timer = hud and hud:FindFirstChild("RaidTimer")
+    if timer then return timer.Visible == true end
+    -- สำรอง: ไม่เจอ GUI ให้ดูจากมอนที่อยู่ใกล้เกาะ Raid
+    local part = GetRaidIsland()
+    if not part then return false end
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        for _, e in ipairs(enemies:GetChildren()) do
+            local eHrp = e:FindFirstChild("HumanoidRootPart")
+            local eHum = e:FindFirstChild("Humanoid")
+            if eHrp and eHum and eHum.Health > 0 and (eHrp.Position - part.Position).Magnitude <= 2500 then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- เก็บอาวุธ/chip เข้ากระเป๋าให้มือว่างก่อนกดเริ่ม Raid
+local function UnequipAllTools()
+    pcall(function()
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum then hum:UnequipTools() end
+    end)
+end
+
+-- ตีมอนใน Raid ทีละตัว (หาตัวใกล้สุด -> บินไป -> ยิงโจมตีทุกตัวในระยะ)
+local function RaidCombatTick(hrp, char)
+    local enemies = workspace:FindFirstChild("Enemies")
+    local target, best = nil, math.huge
+    if enemies then
+        for _, e in ipairs(enemies:GetChildren()) do
+            local eHrp = e:FindFirstChild("HumanoidRootPart")
+            local eHum = e:FindFirstChild("Humanoid")
+            if eHrp and eHum and eHum.Health > 0 then
+                local d = (eHrp.Position - hrp.Position).Magnitude
+                if d < best then best = d; target = e end
+            end
+        end
+    end
+
+    if target then
+        RaidState.clearedAt = 0
+        _G.HubFarmState = "farm"
+        local mHrp = target:FindFirstChild("HumanoidRootPart")
+        local mHum = target:FindFirstChild("Humanoid")
+        if not mHrp or not mHum then return end
+        PosMon = mHrp.CFrame
+        Equip(_G.ItemName)
+        AutoHaki()
+        if best > 8 then
+            Tween(mHrp.CFrame * CFrame.new(0, 4, 0))
+        end
+        if mHum.Health > 0 and best <= 150 then
+            local targets = { { target, mHrp } }
+            local hitRange = math.max(50, _G.SST.Distance_For_Tp or 150)
+            if enemies then
+                for _, v in ipairs(enemies:GetChildren()) do
+                    if v ~= target then
+                        local vHrp = v:FindFirstChild("HumanoidRootPart")
+                        local vHum = v:FindFirstChild("Humanoid")
+                        if vHrp and vHum and vHum.Health > 0 and (vHrp.Position - mHrp.Position).Magnitude <= hitRange then
+                            table.insert(targets, { v, vHrp })
+                        end
+                    end
+                end
+            end
+            local mainPart = target:FindFirstChild("Head") or mHrp
+            local regAtk, regHit = GetAttackRemotes()
+            if regAtk then pcall(function() regAtk:FireServer(1) end) end
+            if regHit then
+                pcall(function() regHit:FireServer(mainPart, targets) end)
+                for i = 2, #targets do
+                    local e, p = targets[i][1], targets[i][2]
+                    local eh = e:FindFirstChild("Head") or p
+                    pcall(function() regHit:FireServer(eh, { { e, p } }) end)
+                end
+            end
+            local held = char and char:FindFirstChildOfClass("Tool")
+            if held then pcall(function() held:Activate() end) end
+        end
+        return
+    end
+
+    -- ไม่มีมอนเหลือ: รอ wave เพิ่มก่อน แล้วไปเกาะถัดไป
+    if RaidState.clearedAt == 0 then RaidState.clearedAt = os.clock() end
+    if os.clock() - RaidState.clearedAt < 3 then return end
+    local part, idx = nil, 0
+    local locs = GetLocationFolder()
+    if locs then
+        for i = 5, 1, -1 do
+            local p = locs:FindFirstChild("Island " .. i)
+            if p and p:IsA("BasePart") and (p.Position - hrp.Position).Magnitude <= 5000 then
+                part, idx = p, i
+                break
+            end
+        end
+    end
+    if part then
+        RaidState.lastIsland = idx
+        local center = part.CFrame + Vector3.new(0, 30, 0)
+        if (center.Position - hrp.Position).Magnitude > 80 then
+            Tween(center)
+        end
+    end
+end
+
+task.spawn(function()
+    while task.wait(0.2) do
+        if _G.SST.Auto_Raid then
+            pcall(function()
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+                if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
+
+                if IsInRaid() then
+                    RaidState.state = "raid"
+                    RaidState.lastBuy = 0
+                    RaidState.lastClick = 0
+                    RaidState.doneAt = 0
+                    RaidCombatTick(hrp, char)
+                    return
+                end
+
+                -- ไม่ได้อยู่ใน Raid
+                if RaidState.state == "raid" then
+                    -- เพิ่งจบ Raid: รอระบบส่งกลับก่อน
+                    RaidState.state = "done"
+                    RaidState.doneAt = os.clock()
+                    RaidState.clearedAt = 0
+                    RaidNotify("จบ Raid แล้ว กำลังเตรียมรอบถัดไป...", 3)
+                    return
+                end
+                if RaidState.doneAt > 0 and os.clock() - RaidState.doneAt < 6 then return end
+                RaidState.doneAt = 0
+
+                local world = GetWorldNum()
+                if not RaidLobby[world] then
+                    if os.clock() - RaidState.lastMsg > 30 then
+                        RaidState.lastMsg = os.clock()
+                        RaidNotify("Raid มีเฉพาะ Sea 2 และ Sea 3", 4)
+                    end
+                    return
+                end
+
+                -- ไม่มี chip: ซื้อให้อัตโนมัติ
+                if not HasRaidChip() then
+                    local lvl = 0
+                    pcall(function() lvl = LocalPlayer.Data.Level.Value end)
+                    if lvl < 1100 then
+                        if os.clock() - RaidState.lastMsg > 30 then
+                            RaidState.lastMsg = os.clock()
+                            RaidNotify("Auto Raid ต้องเลเวล 1100 ขึ้นไป", 4)
+                        end
+                        return
+                    end
+                    if os.clock() - RaidState.lastBuy < 20 then return end
+                    RaidState.lastBuy = os.clock()
+                    RaidState.state = "buy"
+                    BuyRaidChip()
+                    task.wait(2)
+                    if not HasRaidChip() and os.clock() - RaidState.lastMsg > 15 then
+                        RaidState.lastMsg = os.clock()
+                        RaidNotify("ซื้อ chip ไม่ได้ (Beli คูลดาวน์ 2 ชม. หรือ Beli ไม่พอ)", 4)
+                    end
+                    return
+                end
+
+                -- มี chip: ไปห้อง Raid แล้วกดปุ่มเริ่ม
+                local lobby = RaidLobby[world]
+                if (hrp.Position - lobby.Position).Magnitude > 40 then
+                    RaidState.state = "going"
+                    Tween(lobby)
+                    return
+                end
+                RaidState.state = "start"
+                UnequipAllTools()
+                if os.clock() - RaidState.lastClick < 4 then return end
+                RaidState.lastClick = os.clock()
+                StartRaid()
+            end)
+        elseif RaidState.state ~= "idle" then
+            RaidState.state = "idle"
+            RaidState.clearedAt = 0
+            RaidState.doneAt = 0
+            PosMon = nil
+        end
+    end
+end)
 
 -- บันทึกจุดที่ยืนอยู่ (Waypoint)
 local function SaveWaypoint()
@@ -2226,6 +2464,7 @@ return {
     -- Raid actions
     BuyRaidChip        = BuyRaidChip,
     StartRaid          = StartRaid,
+    AutoRaidState      = RaidState,
     TeleportRaidLobby  = TeleportRaidLobby,
     TeleportRaidIsland = TeleportRaidIsland,
 }

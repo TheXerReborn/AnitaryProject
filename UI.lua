@@ -748,6 +748,7 @@ function Update:AddWindow(hubName, logo, keybind)
                             if st.Auto_Chest then n = n + 1 end
                             if st.Auto_Chest_Island then n = n + 1 end
                             if st.Auto_Collect_Fruit then n = n + 1 end
+                            if st.Auto_Raid then n = n + 1 end
                             if st.Auto_Attack then n = n + 1 end
                             if st.Kill_Aura then n = n + 1 end
                         end

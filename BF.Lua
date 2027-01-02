@@ -418,6 +418,15 @@ if not InList(raidChips, savedChip) then
     _G.SST.Select_Raid_Chip = savedChip
 end
 
+TR:AddToggleR("Auto Raid", _G.SST.Auto_Raid, function(v)
+    _G.SST.Auto_Raid = v
+    SS()
+    if not v then StopTween() end
+    if v and World1 then
+        HubUI:Notify("Auto Raid", "Raid มีเฉพาะ Sea 2 และ Sea 3", 3)
+    end
+end)
+
 TR:AddDropdownR("Select Raid Chip", raidChips, savedChip, function(v)
     _G.SST.Select_Raid_Chip = v
     SS()
@@ -634,6 +643,8 @@ task.spawn(function()
                 active = "Chest Island"
             elseif _G.SST.Auto_Chest then
                 active = "Auto Chest"
+            elseif _G.SST.Auto_Raid then
+                active = "Auto Raid"
             elseif _G.SST.Auto_Collect_Fruit then
                 active = "Collect Fruit"
             end
@@ -677,7 +688,7 @@ task.spawn(function()
             dbQuest:Set("Quest: " .. ((q and q.Mon) and (tostring(q.Mon) .. " (Q" .. tostring(q.Level or "-") .. ")") or "--"))
             dbSea:Set(World2 and "Second Sea" or (World3 and "Third Sea" or "First Sea"))
             local n = 0
-            for _, k in ipairs({ "Auto_Farm_Level", "Auto_Farm_Material", "Auto_Farm_Boss", "Auto_Farm_All_Boss", "Auto_Chest", "Auto_Chest_Island", "Auto_Collect_Fruit", "Auto_Attack", "Kill_Aura", "Auto_Quest" }) do
+            for _, k in ipairs({ "Auto_Farm_Level", "Auto_Farm_Material", "Auto_Farm_Boss", "Auto_Farm_All_Boss", "Auto_Chest", "Auto_Chest_Island", "Auto_Collect_Fruit", "Auto_Raid", "Auto_Attack", "Kill_Aura", "Auto_Quest" }) do
                 if _G.SST[k] then n = n + 1 end
             end
             dbActive:Set(tostring(n) .. " Active")
