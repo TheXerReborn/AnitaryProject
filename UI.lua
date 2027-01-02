@@ -251,45 +251,46 @@ function Update:AddWindow(hubName, logo, keybind)
                     local existing = IDekhere_Hub:FindFirstChild("RestoreButton")
                     if existing then existing:Destroy() end
 
+                    -- Dynamic Island (Dark มินิมอล): แคปซูลใหญ่ จุดสถานะ + ชื่อ + สถิติ
                     local pill = Instance.new("Frame", IDekhere_Hub)
                     pill.Name = "RestoreButton"
                     pill.AnchorPoint = Vector2.new(0.5, 0)
-                    pill.Size = UDim2.new(0, 210, 0, 28)
+                    pill.Size = UDim2.new(0, 264, 0, 44)
                     pill.Position = UDim2.new(0.5, 0, 0, 6)
-                    pill.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+                    pill.BackgroundColor3 = Color3.fromRGB(12, 12, 14)
                     pill.ClipsDescendants = true
                     pill.Active = true
                     pill.ZIndex = 9999
 
-                    Instance.new("UICorner", pill).CornerRadius = UDim.new(0, 17)
+                    Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
 
                     local grad = Instance.new("UIGradient", pill)
                     grad.Rotation = 90
                     grad.Color = ColorSequence.new({
-                        ColorSequenceKeypoint.new(0, Color3.fromRGB(32, 32, 38)),
-                        ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 10, 14))
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 24, 28)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 8, 10))
                     })
 
                     local s = Instance.new("UIStroke", pill)
                     s.Name = "IslandStroke"
-                    s.Color = accentColor
-                    s.Thickness = 1.2
-                    s.Transparency = 0.25
+                    s.Color = Color3.fromRGB(255, 255, 255)
+                    s.Thickness = 1
+                    s.Transparency = 0.86
 
-                    -- Header bar (always visible)
+                    -- Header bar (แตะเพื่อสลับมุมมอง)
                     local header = Instance.new("TextButton", pill)
                     header.Name = "HeaderBtn"
-                    header.Size = UDim2.new(1, -34, 0, 34)
-                    header.Position = UDim2.new(0, 0, 0, 0)
+                    header.Size = UDim2.new(1, 0, 1, 0)
                     header.BackgroundTransparency = 1
                     header.Text = ""
+                    header.AutoButtonColor = false
                     header.ZIndex = 10000
 
                     local dot = Instance.new("Frame", header)
                     dot.Name = "StatusDot"
                     dot.AnchorPoint = Vector2.new(0, 0.5)
-                    dot.Position = UDim2.new(0, 14, 0.5, 0)
-                    dot.Size = UDim2.new(0, 9, 0, 9)
+                    dot.Position = UDim2.new(0, 17, 0.5, 0)
+                    dot.Size = UDim2.new(0, 8, 0, 8)
                     dot.BackgroundColor3 = accentColor
                     dot.BorderSizePixel = 0
                     dot.ZIndex = 10001
@@ -298,12 +299,12 @@ function Update:AddWindow(hubName, logo, keybind)
                     local pLbl = Instance.new("TextLabel", header)
                     pLbl.Name = "StatusLabel"
                     pLbl.BackgroundTransparency = 1
-                    pLbl.Position = UDim2.new(0, 29, 0, 0)
-                    pLbl.Size = UDim2.new(0.58, -29, 1, 0)
-                    pLbl.Font = Enum.Font.GothamBold
+                    pLbl.Position = UDim2.new(0, 32, 0, 0)
+                    pLbl.Size = UDim2.new(0.6, -32, 1, 0)
+                    pLbl.Font = Enum.Font.GothamMedium
                     pLbl.Text = (islandStatus ~= "" and islandStatus or hubName)
-                    pLbl.TextColor3 = Color3.fromRGB(245, 245, 250)
-                    pLbl.TextSize = 11
+                    pLbl.TextColor3 = Color3.fromRGB(245, 245, 248)
+                    pLbl.TextSize = 12
                     pLbl.TextXAlignment = Enum.TextXAlignment.Left
                     pLbl.TextTruncate = Enum.TextTruncate.AtEnd
                     pLbl.ZIndex = 10001
@@ -311,104 +312,26 @@ function Update:AddWindow(hubName, logo, keybind)
                     local statsLbl = Instance.new("TextLabel", header)
                     statsLbl.Name = "StatsLabel"
                     statsLbl.BackgroundTransparency = 1
-                    statsLbl.Position = UDim2.new(0.56, 0, 0, 0)
-                    statsLbl.Size = UDim2.new(0.44, -2, 1, 0)
+                    statsLbl.AnchorPoint = Vector2.new(1, 0.5)
+                    statsLbl.Position = UDim2.new(1, -18, 0.5, 0)
+                    statsLbl.Size = UDim2.new(0.4, -18, 1, 0)
                     statsLbl.Font = Enum.Font.Code
                     statsLbl.Text = "-- FPS"
-                    statsLbl.TextColor3 = accentColor
+                    statsLbl.TextColor3 = Color3.fromRGB(165, 168, 178)
                     statsLbl.TextSize = 10
                     statsLbl.TextXAlignment = Enum.TextXAlignment.Right
                     statsLbl.ZIndex = 10001
 
-                    -- Expand Quick Controls button
-                    local expanded = false
-                    local expandBtn = Instance.new("TextButton", pill)
-                    expandBtn.Name = "ExpandBtn"
-                    expandBtn.Size = UDim2.new(0, 28, 0, 34)
-                    expandBtn.Position = UDim2.new(1, -30, 0, 0)
-                    expandBtn.BackgroundTransparency = 1
-                    expandBtn.Text = "▾"
-                    expandBtn.Font = Enum.Font.GothamBold
-                    expandBtn.TextColor3 = Color3.fromRGB(200, 200, 210)
-                    expandBtn.TextSize = 13
-                    expandBtn.ZIndex = 10001
-
-                    -- Quick Controls panel
-                    local qPanel = Instance.new("Frame", pill)
-                    qPanel.Name = "QuickPanel"
-                    qPanel.Position = UDim2.new(0, 10, 0, 40)
-                    qPanel.Size = UDim2.new(1, -20, 0, 36)
-                    qPanel.BackgroundTransparency = 1
-                    qPanel.Visible = false
-                    qPanel.ZIndex = 10000
-
-                    local qLayout = Instance.new("UIListLayout", qPanel)
-                    qLayout.FillDirection = Enum.FillDirection.Horizontal
-                    qLayout.Padding = UDim.new(0, 4)
-                    qLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-
-                    local quickBtns = {}
-                    local function makeQuickBtn(text, color, onClick, key)
-                        local qb = Instance.new("TextButton", qPanel)
-                        qb.Size = UDim2.new(0, 46, 0, 28)
-                        qb.BackgroundColor3 = key and color:Lerp(Color3.new(0, 0, 0), 0.55) or color
-                        qb.Text = text
-                        qb.Font = Enum.Font.GothamBold
-                        qb.TextColor3 = Color3.fromRGB(255, 255, 255)
-                        qb.TextSize = 10
-                        qb.ZIndex = 10001
-                        Instance.new("UICorner", qb).CornerRadius = UDim.new(0, 8)
-                        qb.MouseButton1Click:Connect(onClick)
-                        if key then
-                            table.insert(quickBtns, { btn = qb, color = color, key = key })
-                        end
-                        return qb
-                    end
-
-                    makeQuickBtn("Open", Color3.fromRGB(45, 45, 55), toggleRestore)
-                    makeQuickBtn("Farm", Color3.fromRGB(0, 145, 90), function()
-                        if _G.SST then
-                            _G.SST.Auto_Farm_Level = not _G.SST.Auto_Farm_Level
-                            if _G.SST_Save then pcall(_G.SST_Save) end
-                        end
-                    end, "Auto_Farm_Level")
-                    makeQuickBtn("Atk", Color3.fromRGB(0, 110, 170), function()
-                        if _G.SST then
-                            _G.SST.Auto_Attack = not _G.SST.Auto_Attack
-                            if _G.SST_Save then pcall(_G.SST_Save) end
-                        end
-                    end, "Auto_Attack")
-                    makeQuickBtn("Bring", Color3.fromRGB(110, 75, 190), function()
-                        if _G.SST then
-                            _G.SST.Bring_Mob = not _G.SST.Bring_Mob
-                            if _G.SST_Save then pcall(_G.SST_Save) end
-                        end
-                    end, "Bring_Mob")
-                    makeQuickBtn("Island", Color3.fromRGB(0, 130, 140), function()
-                        if _G.HubTeleportIsland then
-                            _G.HubTeleportIsland()
-                        else
-                            pcall(function() HubUI:Notify("Teleport", "กรุณาเลือกเกาะก่อน (Select Island)", 2.5) end)
-                        end
-                    end)
-                    makeQuickBtn("Chest", Color3.fromRGB(185, 130, 0), function()
-                        if _G.SST then
-                            _G.SST.Auto_Chest = not _G.SST.Auto_Chest
-                            if _G.SST_Save then pcall(_G.SST_Save) end
-                        end
-                    end, "Auto_Chest")
-                    makeQuickBtn("Stop", Color3.fromRGB(185, 50, 50), function()
-                        if _G.SST then
-                            _G.SST.Auto_Farm_Level = false
-                            _G.SST.Auto_Farm_Material = false
-                            _G.SST.Auto_Chest = false
-                            _G.SST.Auto_Chest_Island = false
-                            _G.SST.Auto_Collect_Fruit = false
-                            _G.SST.Auto_Attack = false
-                            if _G.SST_Save then pcall(_G.SST_Save) end
-                        end
-                        if _G.SST_StopTween then pcall(_G.SST_StopTween) end
-                    end)
+                    -- เส้นคั่นบาง ๆ ระหว่างชื่อกับสถิติ
+                    local divider = Instance.new("Frame", header)
+                    divider.Name = "Divider"
+                    divider.AnchorPoint = Vector2.new(1, 0.5)
+                    divider.Position = UDim2.new(1, -86, 0.5, 0)
+                    divider.Size = UDim2.new(0, 1, 0, 18)
+                    divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+                    divider.BackgroundTransparency = 0.85
+                    divider.BorderSizePixel = 0
+                    divider.ZIndex = 10001
 
                     -- สถานะสีขอบ: เขียว=กำลังฟาร์ม, ส้ม=รอเกิดมอน, แดง=หยุด
                     local function farmStateColor()
@@ -419,7 +342,7 @@ function Update:AddWindow(hubName, logo, keybind)
                         return Color3.fromRGB(52, 199, 89), 0
                     end
 
-                    -- มุมมอง 3 แบบ: 1=สถานะฟาร์ม  2=เลเวล+เควส  3=FPS+ปิง
+                    -- มุมมอง 3 แบบ (แตะ Island เพื่อสลับ): 1=สถานะ+สถิติ  2=เลเวล+เควส  3=FPS+ปิง
                     local function refreshIsland()
                         if not pill or not pill.Parent then return end
                         if islandView == 2 then
@@ -428,31 +351,30 @@ function Update:AddWindow(hubName, logo, keybind)
                             local q = _G.CurrentQuest
                             local qText = (q and q.Mon) and (tostring(q.Mon) .. " (Q" .. tostring(q.Level or "") .. ")") or "Quest --"
                             pLbl.Text = "Lv " .. tostring(lv) .. " • " .. qText
-                            pLbl.Size = UDim2.new(0.86, -29, 1, 0)
+                            pLbl.Size = UDim2.new(1, -48, 1, 0)
                             statsLbl.Visible = false
+                            divider.Visible = false
                         elseif islandView == 3 then
                             pLbl.Text = tostring(islandFps) .. " FPS • " .. tostring(islandPing) .. " ms"
-                            pLbl.Size = UDim2.new(0.86, -29, 1, 0)
+                            pLbl.Size = UDim2.new(1, -48, 1, 0)
                             statsLbl.Visible = false
+                            divider.Visible = false
                         else
                             pLbl.Text = (islandStatus ~= "" and islandStatus or hubName)
-                            pLbl.Size = UDim2.new(0.58, -29, 1, 0)
+                            pLbl.Size = UDim2.new(0.6, -32, 1, 0)
                             statsLbl.Visible = true
+                            divider.Visible = true
                         end
                     end
                     islandApi.refresh = refreshIsland
 
-                    -- Pulse animation on StatusDot + ขอบเปลี่ยนสีตามสถานะ + สีปุ่มลัด
+                    -- Pulse animation on StatusDot
                     task.spawn(function()
                         while pill and pill.Parent do
                             local stateColor, strokeAlpha = farmStateColor()
                             dot.BackgroundColor3 = stateColor
                             s.Color = stateColor
                             s.Transparency = strokeAlpha
-                            for _, q in ipairs(quickBtns) do
-                                local on = _G.SST and _G.SST[q.key]
-                                q.btn.BackgroundColor3 = on and q.color or q.color:Lerp(Color3.new(0, 0, 0), 0.55)
-                            end
                             TweenService:Create(dot, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
                                 BackgroundTransparency = 0.65
                             }):Play()
@@ -487,19 +409,26 @@ function Update:AddWindow(hubName, logo, keybind)
                         if conn then conn:Disconnect() end
                     end)
 
-                    expandBtn.MouseButton1Click:Connect(function()
-                        expanded = not expanded
-                        expandBtn.Text = expanded and "▴" or "▾"
-                        qPanel.Visible = expanded
-                        TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-                            Size = expanded and UDim2.new(0, 390, 0, 82) or UDim2.new(0, 390, 0, 34)
+                    -- แตะ Island = สลับมุมมอง 1 -> 2 -> 3
+                    header.MouseButton1Click:Connect(function()
+                        islandView = islandView % 3 + 1
+                        refreshIsland()
+                        TweenService:Create(pill, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                            Size = UDim2.new(0, 252, 0, 44)
                         }):Play()
+                        task.delay(0.14, function()
+                            if pill and pill.Parent then
+                                TweenService:Create(pill, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                                    Size = UDim2.new(0, 264, 0, 44)
+                                }):Play()
+                            end
+                        end)
                     end)
 
-                    TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                        Size = UDim2.new(0, 390, 0, 34)
+                    TweenService:Create(pill, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                        Size = UDim2.new(0, 264, 0, 44)
                     }):Play()
-
+                    refreshIsland()
                 end)
             else
                 local shrinkTween = TweenService:Create(Main, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
@@ -1152,13 +1081,13 @@ function Update:AddWindow(hubName, logo, keybind)
                 local oldText = lbl.Text
                 lbl.Text = tostring(msg or title)
                 TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                    Size = UDim2.new(0, 330, 0, 38)
+                    Size = UDim2.new(0, 330, 0, 46)
                 }):Play()
                 task.wait(duration)
                 if pill and pill.Parent and lbl and lbl.Parent then
                     if islandApi.refresh then islandApi.refresh() else lbl.Text = (islandStatus ~= "" and islandStatus or oldText) end
                     TweenService:Create(pill, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-                        Size = UDim2.new(0, 290, 0, 34)
+                        Size = UDim2.new(0, 264, 0, 44)
                     }):Play()
                 end
                 return
