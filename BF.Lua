@@ -58,19 +58,20 @@ local PM = HubUI:AddTab("Player - Misc", "")
 -- ----------------------------------------------------------------
 -- TAB 0: DASHBOARD (หน้าแรก)
 -- ----------------------------------------------------------------
+DB:AddBannerL("IDEKHERE HUB", "Blox Fruits • Live Dashboard")
 DB:AddSeperatorL("Player")
 local dbPlayer = DB:AddLabelL("Player: --")
-local dbLevel  = DB:AddLabelL("Level: --")
-local dbExp    = DB:AddLabelL("EXP: --")
+local dbExp    = DB:AddProgressL("EXP Progress")
 local dbQuest  = DB:AddLabelL("Quest: --")
-local dbSea    = DB:AddLabelL("Sea: --")
 
-DB:AddSeperatorR("Farm Status")
-local dbState  = DB:AddLabelR("State: Idle")
-local dbActive = DB:AddLabelR("Active: 0")
-local dbKills  = DB:AddLabelR("Kills: 0")
-local dbTime   = DB:AddLabelR("Farm Time: 00:00")
-local dbIsland = DB:AddLabelR("Island: --")
+DB:AddBannerR("FARM STATUS", "Real-time farm monitor")
+DB:AddSeperatorR("Status")
+local dbState  = DB:AddStatusR("Idle")
+local dbActive = DB:AddStatR("Active Features")
+local dbKills  = DB:AddStatR("Kills")
+local dbTime   = DB:AddStatR("Farm Time")
+local dbIsland = DB:AddStatR("Now")
+local dbSea    = DB:AddStatR("Sea")
 
 -- ----------------------------------------------------------------
 -- TAB 1: MAIN - SETTING
@@ -470,22 +471,21 @@ task.spawn(function()
             local exp = data.Exp.Value
             local need = math.max(1, math.ceil(2 * (lv ^ 2.3) + 84))
             local pct = math.floor(math.clamp(exp / need, 0, 1) * 100)
-            dbLevel:Set("Level: " .. tostring(lv))
-            dbExp:Set("EXP: " .. tostring(exp) .. " / " .. tostring(need) .. " (" .. pct .. "%)")
+            dbExp:Set(pct, "Lv " .. tostring(lv) .. " • " .. tostring(pct) .. "%")
             local q = _G.CurrentQuest
             dbQuest:Set("Quest: " .. ((q and q.Mon) and (tostring(q.Mon) .. " (Q" .. tostring(q.Level or "-") .. ")") or "--"))
-            dbSea:Set("Sea: " .. (World2 and "Second Sea" or (World3 and "Third Sea" or "First Sea")))
+            dbSea:Set(World2 and "Second Sea" or (World3 and "Third Sea" or "First Sea"))
             local n = 0
             for _, k in ipairs({ "Auto_Farm_Level", "Auto_Farm_Material", "Auto_Farm_Boss", "Auto_Farm_All_Boss", "Auto_Chest", "Auto_Chest_Island", "Auto_Collect_Fruit", "Auto_Attack" }) do
                 if _G.SST[k] then n = n + 1 end
             end
-            dbActive:Set("Active: " .. tostring(n))
-            dbState:Set("State: " .. (n > 0 and (_G.HubFarmState == "wait" and "Waiting" or "Farming") or "Idle"))
-            dbKills:Set("Kills: " .. tostring(Stats.kills or 0))
+            dbActive:Set(tostring(n) .. " Active")
+            dbState:Set((n > 0 and (_G.HubFarmState == "wait" and "Waiting" or "Farming") or "Idle"), n > 0)
+            dbKills:Set(tostring(Stats.kills or 0))
             local ft = 0
             if Stats.startTime and Stats.startTime > 0 then ft = math.max(0, os.clock() - Stats.startTime) end
-            dbTime:Set("Farm Time: " .. FormatFarmTime(ft))
-            dbIsland:Set("Now: " .. tostring(active or "Idle"))
+            dbTime:Set(FormatFarmTime(ft))
+            dbIsland:Set(tostring(active or "Idle"))
         end)
     end
 end)

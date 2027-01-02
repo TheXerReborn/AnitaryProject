@@ -1323,6 +1323,247 @@ function Update:AddWindow(hubName, logo, keybind)
         function elements:AddLabelL(text) return addLab(MainFramePage, text) end
         function elements:AddLabelR(text) return addLab(MainFramePage2, text) end
 
+        -- 2b. Widgets (Banner / Progress / Stat / Status)
+        local function addBanner(parent, title, subtitle)
+            local banner = Instance.new("Frame", parent)
+            banner.Size = UDim2.new(0.98, 0, 0, 84)
+            banner.BackgroundColor3 = Color3.fromRGB(24, 26, 34)
+            banner.ClipsDescendants = true
+            Instance.new("UICorner", banner).CornerRadius = UDim.new(0, 10)
+            local bg = Instance.new("UIGradient", banner)
+            bg.Color = ColorSequence.new(Color3.fromRGB(20, 28, 38), Color3.fromRGB(36, 22, 54))
+            bg.Rotation = 35
+            local stroke = Instance.new("UIStroke", banner)
+            stroke.Color = Color3.fromRGB(0, 190, 230)
+            stroke.Transparency = 0.65
+            stroke.Thickness = 1
+
+            local accent = Instance.new("Frame", banner)
+            accent.Size = UDim2.new(0, 4, 1, -22)
+            accent.Position = UDim2.new(0, 12, 0, 11)
+            accent.BackgroundColor3 = Color3.new(1, 1, 1)
+            accent.BorderSizePixel = 0
+            Instance.new("UICorner", accent).CornerRadius = UDim.new(1, 0)
+            local ag = Instance.new("UIGradient", accent)
+            ag.Color = ColorSequence.new(Color3.fromRGB(0, 255, 255), Color3.fromRGB(150, 90, 255))
+            ag.Rotation = 90
+
+            local t = Instance.new("TextLabel", banner)
+            t.BackgroundTransparency = 1
+            t.Position = UDim2.new(0, 26, 0, 16)
+            t.Size = UDim2.new(1, -40, 0, 26)
+            t.Text = title
+            t.Font = Enum.Font.Code
+            t.TextColor3 = Color3.fromRGB(240, 245, 255)
+            t.TextSize = 20
+            t.TextXAlignment = Enum.TextXAlignment.Left
+
+            local s = Instance.new("TextLabel", banner)
+            s.BackgroundTransparency = 1
+            s.Position = UDim2.new(0, 26, 0, 46)
+            s.Size = UDim2.new(1, -40, 0, 18)
+            s.Text = subtitle or ""
+            s.Font = Enum.Font.Code
+            s.TextColor3 = Color3.fromRGB(150, 165, 190)
+            s.TextSize = 12
+            s.TextXAlignment = Enum.TextXAlignment.Left
+
+            -- แสงวิ่งผ่าน banner
+            local shine = Instance.new("Frame", banner)
+            shine.Size = UDim2.new(0, 70, 1, 0)
+            shine.Position = UDim2.new(0, -100, 0, 0)
+            shine.BackgroundColor3 = Color3.new(1, 1, 1)
+            shine.BackgroundTransparency = 0.9
+            shine.BorderSizePixel = 0
+            shine.ZIndex = 2
+            local sg = Instance.new("UIGradient", shine)
+            sg.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.5, 0.2),
+                NumberSequenceKeypoint.new(1, 1),
+            })
+            sg.Rotation = 20
+            task.spawn(function()
+                while banner.Parent do
+                    shine.Position = UDim2.new(0, -100, 0, 0)
+                    local tw = TweenService:Create(shine, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
+                        Position = UDim2.new(1, 60, 0, 0),
+                    })
+                    tw:Play()
+                    pcall(function() tw.Completed:Wait() end)
+                    task.wait(2.2)
+                end
+            end)
+        end
+        function elements:AddBannerL(title, subtitle) addBanner(MainFramePage, title, subtitle) end
+        function elements:AddBannerR(title, subtitle) addBanner(MainFramePage2, title, subtitle) end
+
+        local function addBar(parent, title)
+            local frame = Instance.new("Frame", parent)
+            frame.Size = UDim2.new(0.98, 0, 0, 52)
+            frame.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
+            Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 8)
+            local stroke = Instance.new("UIStroke", frame)
+            stroke.Color = Color3.fromRGB(60, 62, 74)
+
+            local lbl = Instance.new("TextLabel", frame)
+            lbl.BackgroundTransparency = 1
+            lbl.Position = UDim2.new(0, 12, 0, 6)
+            lbl.Size = UDim2.new(0.5, 0, 0, 18)
+            lbl.Text = title
+            lbl.Font = Enum.Font.Code
+            lbl.TextColor3 = Color3.fromRGB(200, 205, 215)
+            lbl.TextSize = 11
+            lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+            local val = Instance.new("TextLabel", frame)
+            val.BackgroundTransparency = 1
+            val.Position = UDim2.new(0.45, 0, 0, 6)
+            val.Size = UDim2.new(0.55, -12, 0, 18)
+            val.Text = "--"
+            val.Font = Enum.Font.Code
+            val.TextColor3 = Color3.fromRGB(0, 255, 255)
+            val.TextSize = 11
+            val.TextXAlignment = Enum.TextXAlignment.Right
+
+            local track = Instance.new("Frame", frame)
+            track.Position = UDim2.new(0, 12, 0, 30)
+            track.Size = UDim2.new(1, -24, 0, 10)
+            track.BackgroundColor3 = Color3.fromRGB(48, 50, 60)
+            track.BorderSizePixel = 0
+            Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+
+            local fill = Instance.new("Frame", track)
+            fill.Size = UDim2.new(0, 0, 1, 0)
+            fill.BackgroundColor3 = Color3.new(1, 1, 1)
+            fill.BorderSizePixel = 0
+            Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+            local fg = Instance.new("UIGradient", fill)
+            fg.Color = ColorSequence.new(Color3.fromRGB(0, 230, 255), Color3.fromRGB(150, 90, 255))
+
+            local obj = {}
+            function obj:Set(pct, text)
+                pct = math.clamp(pct or 0, 0, 100)
+                if text then val.Text = text end
+                TweenService:Create(fill, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    Size = UDim2.new(pct / 100, 0, 1, 0),
+                }):Play()
+            end
+            return obj
+        end
+        function elements:AddProgressL(title) return addBar(MainFramePage, title) end
+        function elements:AddProgressR(title) return addBar(MainFramePage2, title) end
+
+        local function addStat(parent, title)
+            local frame = Instance.new("Frame", parent)
+            frame.Size = UDim2.new(0.98, 0, 0, 46)
+            frame.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
+            Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 8)
+            local stroke = Instance.new("UIStroke", frame)
+            stroke.Color = Color3.fromRGB(60, 62, 74)
+
+            local dot = Instance.new("Frame", frame)
+            dot.Size = UDim2.new(0, 4, 0, 24)
+            dot.Position = UDim2.new(0, 10, 0.5, -12)
+            dot.BackgroundColor3 = Color3.new(1, 1, 1)
+            dot.BorderSizePixel = 0
+            Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+            local dg = Instance.new("UIGradient", dot)
+            dg.Color = ColorSequence.new(Color3.fromRGB(0, 255, 255), Color3.fromRGB(150, 90, 255))
+            dg.Rotation = 90
+
+            local lbl = Instance.new("TextLabel", frame)
+            lbl.BackgroundTransparency = 1
+            lbl.Position = UDim2.new(0, 22, 0, 5)
+            lbl.Size = UDim2.new(1, -32, 0, 16)
+            lbl.Text = title
+            lbl.Font = Enum.Font.Code
+            lbl.TextColor3 = Color3.fromRGB(150, 158, 175)
+            lbl.TextSize = 10
+            lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+            local val = Instance.new("TextLabel", frame)
+            val.BackgroundTransparency = 1
+            val.Position = UDim2.new(0, 22, 0, 21)
+            val.Size = UDim2.new(1, -32, 0, 20)
+            val.Text = "--"
+            val.Font = Enum.Font.Code
+            val.TextColor3 = Color3.fromRGB(235, 240, 250)
+            val.TextSize = 14
+            val.TextXAlignment = Enum.TextXAlignment.Left
+
+            local obj = {}
+            function obj:Set(newText)
+                val.Text = tostring(newText or "--")
+            end
+            return obj
+        end
+        function elements:AddStatL(title) return addStat(MainFramePage, title) end
+        function elements:AddStatR(title) return addStat(MainFramePage2, title) end
+
+        local function addStatus(parent, text)
+            local frame = Instance.new("Frame", parent)
+            frame.Size = UDim2.new(0.98, 0, 0, 44)
+            frame.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
+            Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 8)
+            local stroke = Instance.new("UIStroke", frame)
+            stroke.Color = Color3.fromRGB(60, 62, 74)
+
+            local dot = Instance.new("Frame", frame)
+            dot.AnchorPoint = Vector2.new(0.5, 0.5)
+            dot.Position = UDim2.new(0, 20, 0.5, 0)
+            dot.Size = UDim2.new(0, 10, 0, 10)
+            dot.BackgroundColor3 = Color3.fromRGB(120, 125, 140)
+            dot.BorderSizePixel = 0
+            Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+            local lbl = Instance.new("TextLabel", frame)
+            lbl.BackgroundTransparency = 1
+            lbl.Position = UDim2.new(0, 36, 0, 0)
+            lbl.Size = UDim2.new(1, -46, 1, 0)
+            lbl.Text = text or "Idle"
+            lbl.Font = Enum.Font.Code
+            lbl.TextColor3 = Color3.fromRGB(200, 205, 215)
+            lbl.TextSize = 13
+            lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+            local active = false
+            local obj = {}
+            function obj:Set(newText, isActive)
+                lbl.Text = tostring(newText or "Idle")
+                if isActive ~= nil then active = isActive end
+                dot.BackgroundColor3 = active and Color3.fromRGB(0, 230, 130) or Color3.fromRGB(120, 125, 140)
+                lbl.TextColor3 = active and Color3.fromRGB(0, 255, 190) or Color3.fromRGB(200, 205, 215)
+                if not active then
+                    dot.Size = UDim2.new(0, 10, 0, 10)
+                    dot.BackgroundTransparency = 0
+                end
+            end
+            task.spawn(function()
+                while frame.Parent do
+                    if active then
+                        local a = TweenService:Create(dot, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                            Size = UDim2.new(0, 15, 0, 15),
+                            BackgroundTransparency = 0.45,
+                        })
+                        a:Play()
+                        pcall(function() a.Completed:Wait() end)
+                        local b = TweenService:Create(dot, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                            Size = UDim2.new(0, 10, 0, 10),
+                            BackgroundTransparency = 0,
+                        })
+                        b:Play()
+                        pcall(function() b.Completed:Wait() end)
+                    else
+                        task.wait(0.2)
+                    end
+                end
+            end)
+            return obj
+        end
+        function elements:AddStatusL(text) return addStatus(MainFramePage, text) end
+        function elements:AddStatusR(text) return addStatus(MainFramePage2, text) end
+
         -- 3. Buttons
         local function addBtn(parent, text, cb)
             local btn = Instance.new("TextButton", parent)
