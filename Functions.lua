@@ -204,8 +204,6 @@ local currentTween   = nil
 local currentTweenTarget = nil
 local StopTweenFlag  = false
 local NotAutoEquip   = false
-local lastSafePos      = nil
-local antiFallCooldown = 0
 
 -- ฟังก์ชันสลับเซิร์ฟเวอร์ (Server Hop)
 local HttpService = game:GetService("HttpService")
@@ -411,58 +409,6 @@ RunService.Stepped:Connect(function()
         end
     end)
 end)
-
--- กันตกแมพสำหรับการเดินทางด้วย Tween
--- จำจุดยืนที่ปลอดภัยล่าสุด ถ้าตัวละครตกใต้แมพหรือร่วงหลัง Tween จบ จะดึงกลับทันที
-task.spawn(function()
-    while task.wait(0.2) do
-        pcall(function()
-            local char = LocalPlayer.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChild("Humanoid")
-            if not hrp or not hum or hum.Health <= 0 then return end
-
-            local pos = hrp.Position
-            local tweening = currentTween and currentTween.PlaybackState == Enum.PlaybackState.Playing
-            local fallLimit = (workspace.FallenPartsDestroyHeight or -500) + 80
-
-            if not tweening and hum.FloorMaterial ~= Enum.Material.Air and pos.Y > fallLimit then
-                lastSafePos = pos
-            end
-
-            if os.clock() - antiFallCooldown < 3 then return end
-
-            local fellThrough = pos.Y < fallLimit
-            local fellAfterTween = lastSafePos ~= nil and not tweening and (lastSafePos.Y - pos.Y > 250)
-            if not fellThrough and not fellAfterTween then return end
-
-            local restorePos = lastSafePos
-            if currentTweenTarget and currentTweenTarget.Position.Y >= fallLimit then
-                restorePos = currentTweenTarget.Position
-            end
-            if not restorePos then return end
-
-            antiFallCooldown = os.clock()
-
-            if currentTween then currentTween:Cancel() end
-            currentTween = nil
-            currentTweenTarget = nil
-
-            local restore = CFrame.new(restorePos.X, restorePos.Y + 6, restorePos.Z)
-            hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-            hrp.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-            hrp.CFrame = restore
-            lastSafePos = restore.Position
-
-            if not _G.SST.Disible_Notifications and HubUI and HubUI.Notify then
-                pcall(function()
-                    HubUI:Notify("Anti-Fall", "ตรวจพบการตกแมพ กลับจุดปลอดภัยแล้ว", 2)
-                end)
-            end
-        end)
-    end
-end)
-
 
 -- ================================================================
 -- [PART 5] COMBAT ENGINE
