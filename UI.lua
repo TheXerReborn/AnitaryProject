@@ -1224,7 +1224,7 @@ function Update:AddWindow(hubName, logo, keybind)
         TabButton.LayoutOrder = tabOrder
         TabButton.Text = title
         TabButton.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-        TabButton.Size = UDim2.new(0, 95, 1, 0)
+        TabButton.Size = UDim2.new(0, math.max(95, #title * 7 + 26), 1, 0)
         TabButton.Font = Enum.Font.Code
         TabButton.TextColor3 = Color3.fromRGB(200, 200, 200)
         TabButton.TextSize = 11

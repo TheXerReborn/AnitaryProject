@@ -53,6 +53,7 @@ local MS = HubUI:AddTab("Main - Setting", "")
 local IE = HubUI:AddTab("Item - Event", "")
 local RS = HubUI:AddTab("Race - Sea", "")
 local FS = HubUI:AddTab("Fruit - Shop", "")
+local TR = HubUI:AddTab("Teleport - Raid", "")
 local PM = HubUI:AddTab("Player - Misc", "")
 
 -- ----------------------------------------------------------------
@@ -336,6 +337,124 @@ FS:AddToggleL("Auto Store Fruit", _G.SST.Auto_Store_Fruit, function(vu)
     SS()
 end)
 
+
+-- ----------------------------------------------------------------
+-- TAB: TELEPORT - RAID
+-- ----------------------------------------------------------------
+TR:AddSeperatorL("Island Teleport")
+local islandNames = (Core.GetIslandList and Core.GetIslandList()) or {}
+local savedIsland = _G.SST.Select_Island or ""
+if not InList(islandNames, savedIsland) then
+    savedIsland = ""
+    _G.SST.Select_Island = ""
+end
+
+TR:AddDropdownL("Select Island", islandNames, savedIsland, function(v)
+    _G.SST.Select_Island = v
+    SS()
+end)
+
+TR:AddButtonL("Teleport to Island", function()
+    if Core.TeleportIsland() then
+        HubUI:Notify("Teleport", "ไปที่ " .. tostring(_G.SST.Select_Island), 1.8)
+    else
+        HubUI:Notify("Teleport", "กรุณาเลือกเกาะก่อน (Select Island)", 2.5)
+    end
+end)
+
+TR:AddButtonL("Return to Boat / Dock", function()
+    if Core.ReturnToBoat() then
+        HubUI:Notify("Teleport", "กลับเรือ / จุดเกิดแล้ว", 1.8)
+    else
+        HubUI:Notify("Teleport", "ไม่พบเรือและจุดเกิด", 2.5)
+    end
+end)
+
+TR:AddSeperatorL("Waypoint")
+TR:AddButtonL("Save Waypoint (จุดที่ยืน)", function()
+    if Core.SaveWaypoint() then
+        HubUI:Notify("Waypoint", "บันทึกจุดนี้แล้ว", 1.8)
+    end
+end)
+
+TR:AddButtonL("Go to Waypoint", function()
+    if not Core.GoWaypoint() then
+        HubUI:Notify("Waypoint", "ยังไม่มีจุดที่บันทึกไว้", 2.5)
+    end
+end)
+
+TR:AddSeperatorL("Quest (ตามเลเวล)")
+TR:AddButtonL("Snap จุดเกิดมอน", function()
+    if Core.SnapSpawnPoint() then
+        HubUI:Notify("Quest", "ไปจุดเกิดมอนของเควสนี้แล้ว", 1.8)
+    end
+end)
+
+TR:AddButtonL("Snap จุดรับเควส", function()
+    if Core.SnapQuestPoint() then
+        HubUI:Notify("Quest", "ไปจุดรับเควสแล้ว", 1.8)
+    end
+end)
+
+TR:AddSeperatorL("Island Farm")
+TR:AddToggleL("Auto Chest on Island", _G.SST.Auto_Chest_Island, function(v)
+    _G.SST.Auto_Chest_Island = v
+    SS()
+    if not v then StopTween() end
+    if v then
+        if not _G.SST.Select_Island or _G.SST.Select_Island == "" then
+            HubUI:Notify("Auto Chest on Island", "กรุณาเลือกเกาะก่อน (Select Island)", 3)
+        else
+            Core.TeleportIsland()
+        end
+    end
+end)
+
+TR:AddSeperatorR("Raid")
+local raidChips = Core.RaidChips or { "Flame", "Ice", "Sand", "Dark", "Light", "Magma", "Quake", "Buddha", "Spider", "Rumble", "Phoenix", "Dough" }
+local savedChip = _G.SST.Select_Raid_Chip or "Flame"
+if not InList(raidChips, savedChip) then
+    savedChip = "Flame"
+    _G.SST.Select_Raid_Chip = savedChip
+end
+
+TR:AddDropdownR("Select Raid Chip", raidChips, savedChip, function(v)
+    _G.SST.Select_Raid_Chip = v
+    SS()
+end)
+
+TR:AddButtonR("Buy Raid Chip (Beli)", function()
+    local ok, res = Core.BuyRaidChip()
+    if ok then
+        HubUI:Notify("Raid", "ส่งคำสั่งซื้อไมโครชิป " .. tostring(_G.SST.Select_Raid_Chip) .. " แล้ว (ต้องเลเวล 1100+)", 3)
+    else
+        HubUI:Notify("Raid", "ซื้อไมโครชิปไม่สำเร็จ", 2.5)
+    end
+end)
+
+TR:AddButtonR("Teleport to Raid Lobby", function()
+    if Core.TeleportRaidLobby() then
+        HubUI:Notify("Raid", "ไปห้อง Raid แล้ว", 1.8)
+    else
+        HubUI:Notify("Raid", "ไม่มีห้อง Raid ใน Sea นี้ (Sea 2 หรือ Sea 3 เท่านั้น)", 3)
+    end
+end)
+
+TR:AddButtonR("Teleport to Raid Island", function()
+    if Core.TeleportRaidIsland() then
+        HubUI:Notify("Raid", "ไปเกาะ Raid แล้ว", 1.8)
+    else
+        HubUI:Notify("Raid", "ไม่ได้อยู่ใน Raid หรือยังไม่พบเกาะ Raid", 2.5)
+    end
+end)
+
+TR:AddButtonR("Start Raid", function()
+    if Core.StartRaid() then
+        HubUI:Notify("Raid", "กดปุ่มเริ่ม Raid แล้ว (ต้องมี Chip และยืนในห้อง)", 3)
+    else
+        HubUI:Notify("Raid", "ไม่พบปุ่มเริ่ม Raid", 2.5)
+    end
+end)
 
 -- ----------------------------------------------------------------
 -- TAB 5: PLAYER - MISC

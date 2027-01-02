@@ -96,6 +96,7 @@ local defaultSettings = {
     Auto_Find_Sword             = false,
     Auto_Chest                  = false,
     Auto_Quest                  = false,
+    Select_Raid_Chip            = "Flame",
     Kill_Aura                   = false,
     Kill_Aura_Radius            = 150,
     Auto_Farm_Money             = false,
@@ -1176,68 +1177,51 @@ task.spawn(function()
     end
 end)
 
--- 7. Mob Bringer (Bring Mob)
--- ใช้ได้ทุกโหมดฟาร์ม: ส่งรายชื่อมอน (names) และจุดปลายทาง (center) เข้ามา
--- ระยะดึงใช้ค่าจากสไลเดอร์ "Bring Distance" (0-500)
-local function OwnsPart(part)
-    if not isnetworkowner then return true end -- executor ไม่รองรับ จึงเช็กไม่ได้
-    local ok, owned = pcall(isnetworkowner, part)
-    return not ok or owned
-end
-
-function BringMobs(names, center)
-    if not _G.SST.Bring_Mob or not names or #names == 0 then return 0 end
-    local char = LocalPlayer.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    local enemies = workspace:FindFirstChild("Enemies")
-    if not hrp or not enemies then return 0 end
-    center = center or hrp.CFrame
-
-    local limit = _G.SST.Select_Bring_Distance or 250
-    if limit <= 0 then return 0 end
-
-    pcall(function()
-        if sethiddenproperty then
-            sethiddenproperty(LocalPlayer, "SimulationRadius", math.huge)
-        end
-    end)
-    pcall(function()
-        if setsimulationradius then
-            setsimulationradius(math.huge, math.huge)
-        end
-    end)
-
-    local count = 0
-    for _, v in ipairs(enemies:GetChildren()) do
-        local hum = v:FindFirstChildOfClass("Humanoid")
-        local mobHrp = v:FindFirstChild("HumanoidRootPart")
-        if hum and mobHrp and hum.Health > 0 then
-            local match = false
-            for _, n in ipairs(names) do
-                if string.find(v.Name, n, 1, true) then
-                    match = true
-                    break
+-- 7. Mob Bringer Routine (แบบเดิม)
+task.spawn(function()
+    while task.wait(0.1) do
+        pcall(function()
+            if _G.SST.Bring_Mob and PosMon and NameMon then
+                if sethiddenproperty then
+                    sethiddenproperty(LocalPlayer, "SimulationRadius", math.huge)
+                end
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                local enemies = workspace:FindFirstChild("Enemies")
+                if hrp and enemies then
+                    local count = 0
+                    for _, v in pairs(enemies:GetChildren()) do
+                        if (v.Name == NameMon or string.find(v.Name, NameMon)) and v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart") and v.Humanoid.Health > 0 then
+                            local mobHrp = v.HumanoidRootPart
+                            local mobHum = v.Humanoid
+                            local dist = (mobHrp.Position - PosMon.Position).Magnitude
+                            if dist <= (_G.SST.Select_Bring_Distance or 250) then
+                                local canPull = true
+                                if isnetworkowner then
+                                    local ok, owned = pcall(isnetworkowner, mobHrp)
+                                    if ok and not owned then canPull = false end
+                                end
+                                if canPull then
+                                    mobHrp.CFrame = PosMon
+                                    mobHrp.Velocity = Vector3.new(0, 0, 0)
+                                    mobHrp.CanCollide = false
+                                    if v:FindFirstChild("Head") then v.Head.CanCollide = false end
+                                    mobHum.WalkSpeed = 0
+                                    mobHum.JumpPower = 0
+                                    if mobHum:FindFirstChild("Animator") then
+                                        mobHum.Animator:Destroy()
+                                    end
+                                    count = count + 1
+                                    if count >= 4 then break end
+                                end
+                            end
+                        end
+                    end
                 end
             end
-            -- วัดจากจุดรวม ไม่ใช่จากตัวผู้เล่น
-            local dist = (mobHrp.Position - center.Position).Magnitude
-            if match and dist <= limit and OwnsPart(mobHrp) then
-                pcall(function()
-                    if dist > 3 then mobHrp.CFrame = center end
-                    mobHrp.AssemblyLinearVelocity = Vector3.zero
-                    mobHrp.AssemblyAngularVelocity = Vector3.zero
-                    mobHrp.CanCollide = false
-                    if v:FindFirstChild("Head") then v.Head.CanCollide = false end
-                    hum.WalkSpeed = 0
-                    hum.JumpPower = 0
-                    hum.JumpHeight = 0
-                end)
-                count = count + 1
-            end
-        end
+        end)
     end
-    return count
-end
+end)
 
 -- สถิติการฟาร์ม (ใช้แสดงบน Dynamic Island)
 local FarmStats = { startTime = 0, kills = 0 }
@@ -1345,9 +1329,6 @@ task.spawn(function()
                             targetMob.Humanoid.WalkSpeed = 0
                             targetMob.HumanoidRootPart.CanCollide = false
                             if targetMob:FindFirstChild("Head") then targetMob.Head.CanCollide = false end
-                            if _G.SST.Bring_Mob then
-                                BringMobs(names, targetMob.HumanoidRootPart.CFrame)
-                            end
                         end
                     until not _G.SST.Auto_Farm_Material or not targetMob.Parent or not targetMob:FindFirstChild("Humanoid") or targetMob.Humanoid.Health <= 0
                     if targetMob and targetMob:FindFirstChild("Humanoid") and targetMob.Humanoid.Health <= 0 then
@@ -1572,10 +1553,6 @@ task.spawn(function()
                             targetMob.Humanoid.WalkSpeed = 0
                             targetMob.HumanoidRootPart.CanCollide = false
                             if targetMob:FindFirstChild("Head") then targetMob.Head.CanCollide = false end
-                            -- Bring Mob: ดึงมอนเควสตัวอื่นในระยะ Distance for TP มารวมที่เป้าหมาย
-                            if _G.SST.Bring_Mob then
-                                BringMobs({ NameMon, Mon }, targetMob.HumanoidRootPart.CFrame)
-                            end
                         end
                     until not _G.SST.Auto_Farm_Level or not targetMob.Parent or not targetMob:FindFirstChild("Humanoid") or targetMob.Humanoid.Health <= 0 or not questGui.Visible
                     -- นับยอดมอนที่ตาย
@@ -1717,7 +1694,13 @@ local function GetChestList(center, radius)
     return list
 end
 
--- จุดกลางเกาะทั้งหมดในโลกปัจจุบัน (อ่านจากแผนที่เกม)
+-- จุดกลางเกาะทั้งหมดในโลกปัจจุบัน (อ่านจาก _WorldOrigin.Locations ของเกม)
+local function GetLocationFolder()
+    local worldOrigin = workspace:FindFirstChild("_WorldOrigin")
+    local locs = (worldOrigin and worldOrigin:FindFirstChild("Locations")) or ReplicatedStorage:FindFirstChild("Locations")
+    return locs
+end
+
 local function GetIslandPoints()
     local pts, seenPos = {}, {}
     local function AddPos(pos)
@@ -1728,28 +1711,25 @@ local function GetIslandPoints()
         table.insert(seenPos, pos)
         table.insert(pts, pos)
     end
-    local map = workspace:FindFirstChild("Map")
-    if map then
-        for _, m in ipairs(map:GetChildren()) do
-            if m:IsA("Model") or m:IsA("BasePart") then
-                local ok, pos = pcall(function()
-                    if m:IsA("BasePart") then return m.Position end
-                    return m:GetPivot().Position
-                end)
-                if ok then AddPos(pos) end
+    local locs = GetLocationFolder()
+    if locs then
+        for _, part in ipairs(locs:GetChildren()) do
+            if part:IsA("BasePart") and not string.match(part.Name, "^Island %d+$") then
+                AddPos(part.Position)
             end
         end
     end
     if #pts == 0 then
-        local worldOrigin = workspace:FindFirstChild("_WorldOrigin")
-        local locs = (worldOrigin and worldOrigin:FindFirstChild("Locations")) or ReplicatedStorage:FindFirstChild("Locations")
-        if locs then
-            for _, m in ipairs(locs:GetChildren()) do
-                local ok, pos = pcall(function()
-                    if m:IsA("BasePart") then return m.Position end
-                    if m:IsA("Model") then return m:GetPivot().Position end
-                end)
-                if ok then AddPos(pos) end
+        local map = workspace:FindFirstChild("Map")
+        if map then
+            for _, m in ipairs(map:GetChildren()) do
+                if m:IsA("Model") or m:IsA("BasePart") then
+                    local ok, pos = pcall(function()
+                        if m:IsA("BasePart") then return m.Position end
+                        return m:GetPivot().Position
+                    end)
+                    if ok then AddPos(pos) end
+                end
             end
         end
     end
@@ -1766,13 +1746,8 @@ task.spawn(function()
                 if not hrp then return end
                 if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
 
-                if not islandPts or #islandPts == 0 then
-                    islandPts = GetIslandPoints()
-                    islandIndex = 0
-                end
-
-                -- หาหีบที่โหลดอยู่ใกล้ตัวก่อน
-                local chests = GetChestList(hrp.Position, 450)
+                -- หาหีบที่โหลดอยู่ใกล้ตัวและยังไม่ถูกเก็บ
+                local chests = GetChestList(hrp.Position, 900)
                 local nearest, minDist = nil, math.huge
                 for _, c in ipairs(chests) do
                     if visitedChests[c] == nil or os.clock() - visitedChests[c] > 60 then
@@ -1782,14 +1757,18 @@ task.spawn(function()
                 end
 
                 if not nearest then
-                    -- ไม่มีหีบใกล้ตัว: เดินไปเกาะถัดไปเพื่อให้หีบโหลด
+                    -- ไม่มีหีบในระยะโหลด: เดินไปเกาะถัดไปเพื่อให้หีบโหลด
+                    if not islandPts or #islandPts == 0 then
+                        islandPts = GetIslandPoints()
+                        islandIndex = 0
+                    end
                     if #islandPts == 0 then return end
                     islandIndex = islandIndex + 1
                     if islandIndex > #islandPts then islandIndex = 1 end
                     local p = islandPts[islandIndex]
                     if (p - hrp.Position).Magnitude > 150 then
-                        Tween(CFrame.new(p + Vector3.new(0, 25, 0)))
-                        task.wait(1.5) -- รอให้หีบบนเกาะโหลด
+                        Tween(CFrame.new(p + Vector3.new(0, 30, 0)))
+                        task.wait(1.5)
                     else
                         task.wait(0.4)
                     end
@@ -1798,20 +1777,31 @@ task.spawn(function()
 
                 local start = os.clock()
                 while _G.SST.Auto_Chest and nearest.Parent and not nearest:GetAttribute("IsDisabled")
-                    and os.clock() - start < 20 do
+                    and os.clock() - start < 15 do
                     char = LocalPlayer.Character
                     hrp = char and char:FindFirstChild("HumanoidRootPart")
                     if not hrp then return end -- ตาย: ยังไม่นับว่าเก็บแล้ว
-                    if (hrp.Position - nearest.Position).Magnitude <= 6 then
-                        task.wait(0.3) -- รอให้เก็บติด
-                        break
+                    local dist = (hrp.Position - nearest.Position).Magnitude
+                    if dist <= 6 then
+                        -- แตะกล่องตรงๆ เพื่อให้เก็บติด
+                        pcall(function()
+                            if firetouchinterest then
+                                firetouchinterest(hrp, nearest, 0)
+                                firetouchinterest(hrp, nearest, 1)
+                            end
+                        end)
+                        task.wait(0.25)
+                        if nearest:GetAttribute("IsDisabled") or not nearest.Parent then
+                            break
+                        end
+                    else
+                        Tween(nearest.CFrame + Vector3.new(0, 2, 0))
                     end
-                    Tween(nearest.CFrame)
                     task.wait(0.05)
                 end
 
                 StopTween()
-                if _G.SST.Auto_Chest then
+                if _G.SST.Auto_Chest and nearest then
                     visitedChests[nearest] = os.clock()
                 end
             end)
@@ -1913,13 +1903,13 @@ local function SnapChest()
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
     local nearest, minDist = nil, math.huge
-    for _, obj in ipairs(workspace:GetDescendants()) do
-        if (obj.Name == "Chest1" or obj.Name == "Chest2" or obj.Name == "Chest3") and obj:IsA("BasePart") then
+    for _, obj in ipairs(GetChestList(nil, math.huge)) do
+        if not obj:GetAttribute("IsDisabled") then
             local d = (obj.Position - hrp.Position).Magnitude
             if d < minDist then minDist = d; nearest = obj end
         end
     end
-    if nearest then SnapTo(nearest.CFrame) end
+    if nearest then SnapTo(nearest.CFrame + Vector3.new(0, 2, 0)) end
 end
 
 local function SnapFruit()
@@ -1937,34 +1927,39 @@ local function SnapFruit()
 end
 
 -- ================================================================
--- ISLAND TELEPORT (โครงว่างไว้รอใส่ข้อมูลเกาะเอง)
--- ข้อมูลเกาะ/พิกัดเดิมที่มาจาก Redz ถูกลบออกหมดแล้ว
--- วิธีเพิ่มเกาะ: ใส่ { "ชื่อเกาะ", X, Y, Z } ใน Islands[sea]
+-- ISLAND TELEPORT
+-- อ่านชื่อและพิกัดเกาะจาก workspace._WorldOrigin.Locations ของโลกปัจจุบันโดยตรง
+-- ทุกเกาะในเกมจึงครบและตรงตามเซิร์ฟเวอร์เสมอ
 -- ================================================================
-local Islands = {
-    [1] = {
-    },
-    [2] = {
-    },
-    [3] = {
-    },
-}
-
--- รายชื่อเกาะสำหรับ Dropdown: IslandList[1..3] = { ชื่อเกาะ, ... }
 local IslandList = { [1] = {}, [2] = {}, [3] = {} }
-for sea, list in pairs(Islands) do
-    for _, info in ipairs(list) do
-        table.insert(IslandList[sea], info[1])
+
+-- รายชื่อเกาะของโลกปัจจุบัน (ตัดเกาะ Raid "Island 1..5" ออก)
+local function GetIslandList(sea)
+    local names, seen = {}, {}
+    local locs = GetLocationFolder()
+    if locs then
+        for _, part in ipairs(locs:GetChildren()) do
+            if part:IsA("BasePart") and not string.match(part.Name, "^Island %d+$") and not seen[part.Name] then
+                seen[part.Name] = true
+                table.insert(names, part.Name)
+            end
+        end
     end
+    table.sort(names)
+    sea = sea or GetWorldNum()
+    IslandList[sea] = names
+    return names
 end
+GetIslandList()
 
 local function FindIsland(name, sea)
-    sea = sea or GetWorldNum()
-    local list = Islands[sea]
-    if not list or not name or name == "" then return nil end
-    for _, info in ipairs(list) do
-        if info[1] == name then
-            return CFrame.new(info[2], info[3] + 5, info[4])
+    if not name or name == "" then return nil end
+    local locs = GetLocationFolder()
+    if locs then
+        for _, part in ipairs(locs:GetChildren()) do
+            if part:IsA("BasePart") and string.lower(part.Name) == string.lower(name) then
+                return part.CFrame + Vector3.new(0, 30, 0)
+            end
         end
     end
     return nil
@@ -1973,10 +1968,75 @@ end
 -- Teleport ไปเกาะที่เลือก (ใช้ Select_Island + Sea ปัจจุบัน)
 local function TeleportIsland(name, sea)
     name = name or _G.SST.Select_Island
-    sea = sea or GetWorldNum()
     local pos = FindIsland(name, sea)
     if not pos then return false end
     SnapTo(pos)
+    return true
+end
+
+-- ================================================================
+-- RAID
+-- ================================================================
+local RaidChips = { "Flame", "Ice", "Sand", "Dark", "Light", "Magma", "Quake", "Buddha", "Spider", "Rumble", "Phoenix", "Dough" }
+local RaidLobby = {
+    [2] = CFrame.new(-6438, 250, -4501),
+    [3] = CFrame.new(-5036, 315, -3179),
+}
+
+-- ซื้อ Microchip จาก Mysterious Scientist (ใช้ Beli)
+local function BuyRaidChip(chip)
+    chip = chip or _G.SST.Select_Raid_Chip or "Flame"
+    local ok, res = pcall(function()
+        return ReplicatedStorage.Remotes.CommF_:InvokeServer("RaidsNpc", "Select", chip)
+    end)
+    return ok, res
+end
+
+-- ปุ่มเริ่ม Raid (ปุ่มเขียวในห้อง Raid)
+local function GetRaidClickDetector()
+    local map = workspace:FindFirstChild("Map")
+    if not map then return nil end
+    local paths = {
+        { "CircleIsland", "RaidSummon2", "Button", "Main", "ClickDetector" },
+        { "CircleIsland", "RaidSummon", "Button", "Main", "ClickDetector" },
+        { "Boat Castle", "RaidSummon2", "Button", "Main", "ClickDetector" },
+        { "Boat Castle", "RaidSummon", "Button", "Main", "ClickDetector" },
+    }
+    for _, path in ipairs(paths) do
+        local obj = map
+        for _, n in ipairs(path) do
+            obj = obj and obj:FindFirstChild(n)
+        end
+        if obj and obj:IsA("ClickDetector") then return obj end
+    end
+    return nil
+end
+
+local function StartRaid()
+    local cd = GetRaidClickDetector()
+    if not cd or not fireclickdetector then return false end
+    local ok = pcall(fireclickdetector, cd)
+    return ok
+end
+
+local function TeleportRaidLobby()
+    local pos = RaidLobby[GetWorldNum()]
+    if not pos then return false end
+    SnapTo(pos)
+    return true
+end
+
+-- ไปเกาะ Raid ที่ไกลสุดที่โหลดอยู่ (Island 1..5)
+local function TeleportRaidIsland()
+    local locs = GetLocationFolder()
+    if not locs then return false end
+    local target
+    for i = 5, 1, -1 do
+        local p = locs:FindFirstChild("Island " .. i)
+        if p and p:IsA("BasePart") then target = p; break end
+    end
+    if not target then return false end
+    SnapTo(target.CFrame + Vector3.new(0, 30, 0))
     return true
 end
 
@@ -2036,16 +2096,15 @@ local function ReturnToBoat()
         SnapTo(boatPart.CFrame + Vector3.new(0, 5, 0))
         return true
     end
-    local dock = {
-        [1] = "Starter Island (Pirate)",
-        [2] = "Kingdom of Rose (Spawn)",
-        [3] = "Port Town",
-    }
-    local sea = GetWorldNum()
-    local pos = FindIsland(dock[sea], sea)
-    if pos then
-        SnapTo(pos)
-        return true
+    -- ไม่เจอเรือ: กลับจุดเกิด/จุดกลางเกาะแรกของโลกปัจจุบัน
+    local locs = GetLocationFolder()
+    if locs then
+        for _, part in ipairs(locs:GetChildren()) do
+            if part:IsA("BasePart") and not string.match(part.Name, "^Island %d+$") then
+                SnapTo(part.CFrame + Vector3.new(0, 30, 0))
+                return true
+            end
+        end
     end
     return false
 end
@@ -2128,6 +2187,8 @@ return {
     MatList         = MatList,
     BossList        = BossList,
     SwordList       = SwordList,
+    RaidChips       = RaidChips,
+    GetIslandList   = GetIslandList,
 
     -- Utility & Movement Functions
     Hop             = Hop,
@@ -2161,4 +2222,10 @@ return {
     SnapSpawnPoint  = SnapSpawnPoint,
     SnapQuestPoint  = SnapQuestPoint,
     ReturnToBoat    = ReturnToBoat,
+
+    -- Raid actions
+    BuyRaidChip        = BuyRaidChip,
+    StartRaid          = StartRaid,
+    TeleportRaidLobby  = TeleportRaidLobby,
+    TeleportRaidIsland = TeleportRaidIsland,
 }
