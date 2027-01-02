@@ -28,6 +28,16 @@ local World3        = Core.World3
 local MatList       = Core.MatList
 local BossList      = Core.BossList
 local SwordList     = Core.SwordList
+
+-- ค่าที่เคยเลือกไว้ต้องอยู่ในลิสต์ของโลกปัจจุบัน ถ้าไม่ใช่ให้ล้างค่า
+local function InList(list, v)
+    for _, x in ipairs(list) do
+        if x == v then return true end
+    end
+    return false
+end
+if not InList(MatList, _G.SST.Select_Materials) then _G.SST.Select_Materials = "" end
+if not InList(BossList, _G.SST.Select_Boss) then _G.SST.Select_Boss = "" end
 local SpinFruit     = Core.SpinFruit
 local SetWalkSpeed  = Core.SetWalkSpeed
 local SetJumpPower  = Core.SetJumpPower
@@ -434,6 +444,8 @@ task.spawn(function()
                 active = "Farm Lv " .. tostring(game:GetService("Players").LocalPlayer.Data.Level.Value)
             elseif _G.SST.Auto_Farm_Material then
                 active = "Farm Mat"
+            elseif _G.SST.Auto_Farm_Boss or _G.SST.Auto_Farm_All_Boss then
+                active = "Farm Boss"
             elseif _G.SST.Auto_Chest_Island then
                 active = "Chest Island"
             elseif _G.SST.Auto_Chest then
@@ -464,7 +476,7 @@ task.spawn(function()
             dbQuest:Set("Quest: " .. ((q and q.Mon) and (tostring(q.Mon) .. " (Q" .. tostring(q.Level or "-") .. ")") or "--"))
             dbSea:Set("Sea: " .. (World2 and "Second Sea" or (World3 and "Third Sea" or "First Sea")))
             local n = 0
-            for _, k in ipairs({ "Auto_Farm_Level", "Auto_Farm_Material", "Auto_Chest", "Auto_Chest_Island", "Auto_Collect_Fruit", "Auto_Attack" }) do
+            for _, k in ipairs({ "Auto_Farm_Level", "Auto_Farm_Material", "Auto_Farm_Boss", "Auto_Farm_All_Boss", "Auto_Chest", "Auto_Chest_Island", "Auto_Collect_Fruit", "Auto_Attack" }) do
                 if _G.SST[k] then n = n + 1 end
             end
             dbActive:Set("Active: " .. tostring(n))

@@ -381,7 +381,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     -- สถานะสีขอบ: เขียว=กำลังฟาร์ม, ส้ม=รอเกิดมอน, แดง=หยุด
                     local function farmStateColor()
                         local st = _G.SST
-                        local active = st and (st.Auto_Farm_Level or st.Auto_Farm_Material or st.Auto_Chest or st.Auto_Chest_Island or st.Auto_Collect_Fruit or st.Auto_Attack)
+                        local active = st and (st.Auto_Farm_Level or st.Auto_Farm_Material or st.Auto_Farm_Boss or st.Auto_Farm_All_Boss or st.Auto_Chest or st.Auto_Chest_Island or st.Auto_Collect_Fruit or st.Auto_Attack)
                         if not active then return Color3.fromRGB(235, 80, 80), 0.35 end
                         if _G.HubFarmState == "wait" then return Color3.fromRGB(255, 165, 0), 0.1 end
                         return Color3.fromRGB(52, 199, 89), 0
@@ -679,7 +679,7 @@ function Update:AddWindow(hubName, logo, keybind)
                         local lv = 0
                         pcall(function() lv = game:GetService("Players").LocalPlayer.Data.Level.Value end)
                         local st = _G.SST
-                        local active = st and (st.Auto_Farm_Level or st.Auto_Farm_Material or st.Auto_Chest or st.Auto_Chest_Island or st.Auto_Collect_Fruit)
+                        local active = st and (st.Auto_Farm_Level or st.Auto_Farm_Material or st.Auto_Farm_Boss or st.Auto_Farm_All_Boss or st.Auto_Chest or st.Auto_Chest_Island or st.Auto_Collect_Fruit)
                         local kills, t = 0, 0
                         if _G.FarmStats then
                             kills = _G.FarmStats.kills or 0
@@ -743,6 +743,8 @@ function Update:AddWindow(hubName, logo, keybind)
                         if st then
                             if st.Auto_Farm_Level then n = n + 1 end
                             if st.Auto_Farm_Material then n = n + 1 end
+                            if st.Auto_Farm_Boss then n = n + 1 end
+                            if st.Auto_Farm_All_Boss then n = n + 1 end
                             if st.Auto_Chest then n = n + 1 end
                             if st.Auto_Chest_Island then n = n + 1 end
                             if st.Auto_Collect_Fruit then n = n + 1 end

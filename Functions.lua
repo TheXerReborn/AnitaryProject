@@ -40,6 +40,11 @@ elseif game.PlaceId == 7449423635 then
     World3 = true
 end
 
+local function GetWorldNum()
+    if World2 then return 2 elseif World3 then return 3 end
+    return 1
+end
+
 
 -- ================================================================
 -- [PART 2] CONFIGURATION & SAVE/LOAD SYSTEM
@@ -842,6 +847,7 @@ local Materials = {
         Sea = 1, Namemon = {"Pirate", "Brute"},
         CFrameMon = CFrame.new(-1257, 54, 4091),
         [2] = { Namemon = {"Mercenary"}, CFrameMon = CFrame.new(-1026, 73, 1375) },
+        [3] = { Namemon = {"Pirate Millionaire", "Pistol Billionaire"}, CFrameMon = CFrame.new(-364, 116, 5692) },
     },
     ["Scrap Metal"] = {
         Sea = 1, Namemon = {"Pirate", "Brute"},
@@ -907,6 +913,10 @@ local Materials = {
         Sea = 3, Namemon = {"Cocoa Warrior", "Chocolate Bar Battler"},
         CFrameMon = CFrame.new(400, 81, -12257),
     },
+    ["Nightmare Catcher"] = {
+        Sea = 3, Namemon = {"Reborn Skeleton", "Living Zombie"},
+        CFrameMon = CFrame.new(-9479, 141, 5566),
+    },
 }
 
 -- หาข้อมูลวัสดุตามโลกปัจจุบัน (ถ้าไม่มี البياناتของโลกนี้ ใช้Sea หลัก)
@@ -917,16 +927,69 @@ local function GetMaterialInfo(mat, world)
     return { Namemon = mat.Namemon, CFrameMon = mat.CFrameMon, Sea = mat.Sea }
 end
 
-local MatList = {}
-for k, _ in pairs(Materials) do table.insert(MatList, k) end
-
-local BossList = {
-    "The Gorilla King", "Bobby", "The Saw", "Yeti", "Mob Leader", "Vice Admiral", "Warden",
-    "Chief Warden", "Swan", "Magma Admiral", "Fishman Lord", "Wysper", "Thunder God", "Cyborg",
-    "Ice Admiral", "Diamond", "Jeremy", "Fajita", "Don Swan", "Smoke Admiral",
-    "Awakened Ice Admiral", "Tide Keeper", "Order", "Darkbeard", "rip_indra", "Stone",
-    "Island Empress", "Kilo Admiral", "Captain Elephant", "Beautiful Pirate", "Cake Queen", "Soul Reaper"
+-- ================================================================
+-- ข้อมูลบอส (อัปเดตตามตัวเกมปัจจุบัน)
+-- Sea = โลกที่บอสอยู่, Pos = จุดเกิด (ใช้ตอนบอสยังไม่เกิด), Alias = ชื่อเดิม (เผื่อตัวเกมยังใช้ชื่อเก่า)
+-- ================================================================
+local Bosses = {
+    -- Sea 1
+    ["The Gorilla King"] = { Sea = 1, Pos = CFrame.new(-1128, 6, -451) },
+    ["Chef"]             = { Sea = 1, Pos = CFrame.new(-1131, 14, 4080), Alias = { "Bobby" } },
+    ["The Saw"]          = { Sea = 1, Pos = CFrame.new(-1120, 40, -1580) },
+    ["Yeti"]             = { Sea = 1, Pos = CFrame.new(1185, 106, -1518) },
+    ["Mob Boss"]         = { Sea = 1, Pos = CFrame.new(-1100, 105, -1200), Alias = { "Mob Leader" } },
+    ["Vice Admiral"]     = { Sea = 1, Pos = CFrame.new(-4807, 21, 4360) },
+    ["Saber Expert"]     = { Sea = 1, Pos = CFrame.new(-1400, 50, 2300) },
+    ["Warden"]           = { Sea = 1, Pos = CFrame.new(5230, 4, 749) },
+    ["Magma General"]    = { Sea = 1, Pos = CFrame.new(-5694, 18, 8735), Alias = { "Magma Admiral" } },
+    ["Fishman Lord"]     = { Sea = 1, Pos = CFrame.new(61350, 31, 1095) },
+    ["Sky Warlord"]      = { Sea = 1, Pos = CFrame.new(-7927, 5551, -637), Alias = { "Wysper" } },
+    ["Lightning God"]    = { Sea = 1, Pos = CFrame.new(-7751, 5607, -2315), Alias = { "Thunder God" } },
+    ["Cyborg"]           = { Sea = 1, Pos = CFrame.new(6138, 10, 3939) },
+    ["Ice Admiral"]      = { Sea = 1, Pos = CFrame.new(520, 20, 2600) },
+    -- Sea 2
+    ["Diamond"]             = { Sea = 2, Pos = CFrame.new(-1569, 199, -31) },
+    ["Jeremy"]              = { Sea = 2, Pos = CFrame.new(2316, 449, 787) },
+    ["Orbitus"]             = { Sea = 2, Pos = CFrame.new(-2086, 73, -4208), Alias = { "Fajita" } },
+    ["Don Swan"]            = { Sea = 2, Pos = CFrame.new(2289, 15, 808) },
+    ["Smoke Admiral"]       = { Sea = 2, Pos = CFrame.new(-5078, 24, -5352) },
+    ["Awakened Ice Admiral"]= { Sea = 2, Pos = CFrame.new(6473, 297, -6944) },
+    ["Tide Keeper"]         = { Sea = 2, Pos = CFrame.new(-3711, 77, -11469) },
+    ["Order"]               = { Sea = 2, Pos = CFrame.new(3180, 10, 6800) },
+    ["Darkbeard"]           = { Sea = 2, Pos = CFrame.new(-5229, 20, -5297) },
+    ["rip_indra"]           = { Sea = 2, Pos = CFrame.new(-1300, 20, 4500) },
+    -- Sea 3
+    ["Stone"]               = { Sea = 3, Pos = CFrame.new(-1049, 40, 6791) },
+    ["Hydra Leader"]        = { Sea = 3, Pos = CFrame.new(5836, 1019, -83), Alias = { "Island Empress" } },
+    ["Kilo Admiral"]        = { Sea = 3, Pos = CFrame.new(2904, 509, -7349) },
+    ["Captain Elephant"]    = { Sea = 3, Pos = CFrame.new(-13393, 319, -8423) },
+    ["Beautiful Pirate"]    = { Sea = 3, Pos = CFrame.new(5241, 23, 129) },
+    ["Longma"]              = { Sea = 3, Pos = CFrame.new(-10218, 333, -9444) },
+    ["Cake Queen"]          = { Sea = 3, Pos = CFrame.new(-710, 382, -11150) },
+    ["Soul Reaper"]         = { Sea = 3, Pos = CFrame.new(-9524, 315, 6655) },
 }
+
+-- แยกรายการวัสดุ/บอสตามโลก (Sea 1/2/3)
+local MatListBySea = { [1] = {}, [2] = {}, [3] = {} }
+for name, mat in pairs(Materials) do
+    for sea = 1, 3 do
+        if mat[sea] or mat.Sea == sea then
+            table.insert(MatListBySea[sea], name)
+        end
+    end
+end
+local BossListBySea = { [1] = {}, [2] = {}, [3] = {} }
+for name, info in pairs(Bosses) do
+    table.insert(BossListBySea[info.Sea], name)
+end
+for sea = 1, 3 do
+    table.sort(MatListBySea[sea])
+    table.sort(BossListBySea[sea])
+end
+
+-- Dropdown โชว์เฉพาะวัสดุ/บอสของโลกที่ผู้เล่นอยู่ตอนนี้
+local MatList = MatListBySea[GetWorldNum()]
+local BossList = BossListBySea[GetWorldNum()]
 
 local SwordList = {
     "Katana", "Cutlass", "Dual Katana", "Iron Mace", "Triple Katana", "Pipe", "Dual Headed Blade",
@@ -1129,130 +1192,237 @@ end
 -- สถิติการฟาร์ม (ใช้แสดงบน Dynamic Island)
 local FarmStats = { startTime = 0, kills = 0 }
 
--- 7b. Auto Farm Material Loop (ใช้ข้อมูล Materials + ตีด้วย Fast Attack)
-local matPhase = "move"        -- move | fight
-local matTarget = nil
-local matDeadAt = 0
+-- 7b. Auto Farm Material Loop (ใช้วิธีเดียวกับ Auto Farm Level)
+-- หามอนของวัสดุที่เลือก -> บินไปหา -> ตีตรงเป้า -> รอเกิดใหม่ที่จุดเกิด
 local matSelected = nil
-local matLastKill = 0
 local matSeaWarned = false
 
 task.spawn(function()
-    while task.wait(0.1) do
-        pcall(function()
-            if not _G.SST.Auto_Farm_Material then
-                matPhase, matTarget, matDeadAt, matSelected = "move", nil, 0, nil
-                return
-            end
-            if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
+    while task.wait(0.05) do
+        if _G.SST.Auto_Farm_Material then
+            pcall(function()
+                if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
 
-            local char = LocalPlayer.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            if not hrp then return end
-
-            local mat = Materials[_G.SST.Select_Materials]
-            if not mat then
-                if matSelected ~= "__none__" then
-                    matSelected = "__none__"
-                    pcall(function() HubUI:Notify("Auto Farm Material", "กรุณาเลือกวัสดุก่อน (Select Materials)", 3) end)
-                end
-                return
-            end
-            matSelected = _G.SST.Select_Materials
-
-            -- เลือกข้อมูลของโลกปัจจุบัน (1/2/3) ถ้าโลกนี้ไม่มีข้อมูลวัสดุนี้ จะใช้ Sea หลัก
-            local world = 1
-            if World2 then world = 2 elseif World3 then world = 3 end
-            local info = GetMaterialInfo(mat, world)
-            local names = info and info.Namemon or {}
-            local spawnPos = info and info.CFrameMon or mat.CFrameMon
-            local function isMatMob(v)
-                if not (v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart")) then return false end
-                if v.Humanoid.Health <= 0 then return false end
-                for _, n in ipairs(names) do
-                    if v.Name == n or string.find(v.Name, n, 1, true) then return true end
-                end
-                return false
-            end
-
-            -- โลกไม่ตรงกับ Sea ของวัสดุ แจ้งเตือนครั้งเดียว
-            if info and info.Sea and info.Sea ~= world and not matSeaWarned then
-                matSeaWarned = true
-                pcall(function() HubUI:Notify("Auto Farm Material", "วัสดุนี้ดรอปใน Sea " .. tostring(info.Sea) .. " ไม่ใช่ Sea " .. tostring(world), 4) end)
-            end
-
-            local enemies = workspace:FindFirstChild("Enemies")
-
-            if matPhase == "fight" then
-                -- เป้าหมายตายแล้ว รอเกิดใหม่ที่จุดเดิมสักครู่ ถ้าไม่เกิดค่อยเดินกลับไปจุดเกิดมอน
-                if not matTarget or not matTarget.Parent or not matTarget:FindFirstChild("Humanoid") or matTarget.Humanoid.Health <= 0 then
-                    _G.HubFarmState = "wait"
-                    -- นับยอดมอนที่ตาย (นับครั้งเดียวต่อเป้าหมาย)
-                    if matTarget and matTarget:FindFirstChild("Humanoid") and matTarget.Humanoid.Health <= 0 and matDeadAt == 0 then
-                        FarmStats.kills = FarmStats.kills + 1
+                local mat = Materials[_G.SST.Select_Materials]
+                if not mat then
+                    if matSelected ~= "__none__" then
+                        matSelected = "__none__"
+                        pcall(function() HubUI:Notify("Auto Farm Material", "กรุณาเลือกวัสดุก่อน (Select Materials)", 3) end)
                     end
-                    matTarget = nil
-                    if matDeadAt == 0 then matDeadAt = os.clock() end
-                    if os.clock() - matDeadAt > 3 then
-                        matPhase = "move"
-                        matDeadAt = 0
+                    return
+                end
+                matSelected = _G.SST.Select_Materials
+
+                local world = GetWorldNum()
+                local info = GetMaterialInfo(mat, world)
+                local names = info and info.Namemon or {}
+                local spawnPos = info and info.CFrameMon or mat.CFrameMon
+
+                -- วัสดุนี้ไม่ได้อยู่ในโลกปัจจุบัน แจ้งเตือนครั้งเดียว
+                if info and info.Sea and info.Sea ~= world and not matSeaWarned then
+                    matSeaWarned = true
+                    pcall(function() HubUI:Notify("Auto Farm Material", "วัสดุนี้ดรอปใน Sea " .. tostring(info.Sea) .. " ไม่ใช่ Sea " .. tostring(world), 4) end)
+                end
+
+                local function isMatMob(v)
+                    if not (v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart")) then return false end
+                    if v.Humanoid.Health <= 0 then return false end
+                    for _, n in ipairs(names) do
+                        if v.Name == n or string.find(v.Name, n, 1, true) then return true end
                     end
-                    -- ระหว่างรอ ตีตัวอื่นที่อยู่ใกล้ด้วย
-                    if enemies then
-                        for _, v in ipairs(enemies:GetChildren()) do
-                            if isMatMob(v) then matTarget = v; matDeadAt = 0; break end
-                        end
-                    end
-                    if not matTarget then return end
+                    return false
                 end
-                local mHrp = matTarget:FindFirstChild("HumanoidRootPart")
-                local mHum = matTarget:FindFirstChild("Humanoid")
-                if not mHrp or not mHum then matTarget = nil; return end
-                local PosEnemy = mHrp.CFrame
-                PosMon = PosEnemy
-                -- Bring Mob: ดึงมอนวัสดุตัวอื่นที่อยู่ในระยะ Distance for TP มารวมที่เป้าหมาย
-                BringMobs(names, PosEnemy)
-                local dist = (PosEnemy.Position - hrp.Position).Magnitude
-                if dist > 25 then
-                    Tween(PosEnemy * CFrame.new(0, 8, 0))
-                elseif dist < 8 then
-                    Tween(PosEnemy * CFrame.new(0, 10, 12))
-                end
-                Equip(_G.ItemName)
-                AutoHaki()
-                -- ตีเป้าหมายโดยตรง
-                if (mHrp.Position - hrp.Position).Magnitude <= 150 then
-                    local regAtk, regHit = GetAttackRemotes()
-                    if regAtk then pcall(function() regAtk:FireServer(1) end) end
-                    if regHit then pcall(function() regHit:FireServer(mHrp, { { matTarget, mHrp } }) end) end
-                    local held = char and char:FindFirstChildOfClass("Tool")
-                    if held then pcall(function() held:Activate() end) end
-                    matLastKill = os.clock()
-                end
-            else
-                -- หาเป้าหมายตามชื่อมอนของวัสดุ
-                local found = nil
+
+                -- หามอนวัสดุที่ใกล้ที่สุด
+                local enemies = workspace:FindFirstChild("Enemies")
+                local targetMob = nil
                 if enemies then
                     local best = math.huge
-                    for _, v in ipairs(enemies:GetChildren()) do
+                    for _, v in pairs(enemies:GetChildren()) do
                         if isMatMob(v) then
                             local d = (v.HumanoidRootPart.Position - hrp.Position).Magnitude
-                            if d < best then best = d; found = v end
+                            if d < best then best = d; targetMob = v end
                         end
                     end
                 end
-                if found then
-                    matTarget = found
-                    PosMon = found.HumanoidRootPart.CFrame
-                    matPhase = "fight"
+
+                if targetMob then
                     _G.HubFarmState = "farm"
-                    matDeadAt = 0
+                    PosMon = targetMob.HumanoidRootPart.CFrame
+                    -- ตีมอนวัสดุแบบเดียวกับ Auto Farm Level
+                    local mHrp = targetMob:FindFirstChild("HumanoidRootPart")
+                    local mHum = targetMob:FindFirstChild("Humanoid")
+                    if mHrp and mHum and mHum.Health > 0 and (mHrp.Position - hrp.Position).Magnitude <= 150 then
+                        Equip(_G.ItemName)
+                        AutoHaki()
+                        local targets = { { targetMob, mHrp } }
+                        local hitRange = math.max(50, _G.SST.Distance_For_Tp or 150)
+                        if enemies then
+                            for _, v in ipairs(enemies:GetChildren()) do
+                                if v ~= targetMob and isMatMob(v) then
+                                    local vHrp = v:FindFirstChild("HumanoidRootPart")
+                                    local vHum = v:FindFirstChild("Humanoid")
+                                    if vHrp and vHum and vHum.Health > 0 and (vHrp.Position - mHrp.Position).Magnitude <= hitRange then
+                                        table.insert(targets, { v, vHrp })
+                                    end
+                                end
+                            end
+                        end
+                        local mainPart = targetMob:FindFirstChild("Head") or mHrp
+                        local regAtk, regHit = GetAttackRemotes()
+                        if regAtk then pcall(function() regAtk:FireServer(1) end) end
+                        if regHit then
+                            pcall(function() regHit:FireServer(mainPart, targets) end)
+                            for i = 2, #targets do
+                                local e, p = targets[i][1], targets[i][2]
+                                local eh = e:FindFirstChild("Head") or p
+                                pcall(function() regHit:FireServer(eh, { { e, p } }) end)
+                            end
+                        end
+                        local held = char and char:FindFirstChildOfClass("Tool")
+                        if held then pcall(function() held:Activate() end) end
+                    end
+                    repeat
+                        task.wait()
+                        Equip(_G.ItemName)
+                        AutoHaki()
+                        if targetMob:FindFirstChild("HumanoidRootPart") and targetMob:FindFirstChild("Humanoid") then
+                            local farmPos = targetMob.HumanoidRootPart.CFrame * CFrame.new(_G.SST.Pos_X or 0, _G.SST.Pos_Y or 25, _G.SST.Pos_Z or 0)
+                            Tween(farmPos)
+                            targetMob.Humanoid.WalkSpeed = 0
+                            targetMob.HumanoidRootPart.CanCollide = false
+                            if targetMob:FindFirstChild("Head") then targetMob.Head.CanCollide = false end
+                            if _G.SST.Bring_Mob then
+                                BringMobs(names, targetMob.HumanoidRootPart.CFrame)
+                            end
+                        end
+                    until not _G.SST.Auto_Farm_Material or not targetMob.Parent or not targetMob:FindFirstChild("Humanoid") or targetMob.Humanoid.Health <= 0
+                    if targetMob and targetMob:FindFirstChild("Humanoid") and targetMob.Humanoid.Health <= 0 then
+                        FarmStats.kills = FarmStats.kills + 1
+                    end
                 else
+                    _G.HubFarmState = "wait"
                     PosMon = nil
-                    Tween(spawnPos)
+                    if spawnPos then Tween(spawnPos) end
                 end
-            end
-        end)
+            end)
+        end
+    end
+end)
+
+-- 7c. Auto Farm Boss Loop (บอสเดี่ยว / ทุกบอสในโลก)
+local bossWarned = false
+local bossHopAt = 0
+
+local function IsMobAlive(v)
+    return v and v.Parent and v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart") and v.Humanoid.Health > 0
+end
+
+local function FindBossModel(name)
+    local enemies = workspace:FindFirstChild("Enemies")
+    if not enemies or not name or name == "" then return nil end
+    local wanted = { name }
+    local data = Bosses[name]
+    if data and data.Alias then
+        for _, a in ipairs(data.Alias) do table.insert(wanted, a) end
+    end
+    for _, w in ipairs(wanted) do
+        for _, v in ipairs(enemies:GetChildren()) do
+            if v.Name == w and IsMobAlive(v) then return v end
+        end
+    end
+    return nil
+end
+
+task.spawn(function()
+    while task.wait(0.05) do
+        local allMode = _G.SST.Auto_Farm_All_Boss
+        if _G.SST.Auto_Farm_Boss or allMode then
+            pcall(function()
+                if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+
+                local bossName, targetMob
+                if allMode then
+                    for _, n in ipairs(BossList) do
+                        local m = FindBossModel(n)
+                        if m then bossName = n; targetMob = m; break end
+                    end
+                    if not targetMob then
+                        _G.HubFarmState = "wait"
+                        PosMon = nil
+                        if _G.SST.Auto_Farm_All_Boss_Hop then
+                            if os.clock() - bossHopAt > 5 then
+                                bossHopAt = os.clock()
+                                pcall(Hop)
+                            end
+                            return
+                        end
+                        local first = BossList[1]
+                        if first and Bosses[first] then Tween(Bosses[first].Pos) end
+                        return
+                    end
+                else
+                    bossName = _G.SST.Select_Boss
+                    if not bossName or bossName == "" then
+                        if not bossWarned then
+                            bossWarned = true
+                            pcall(function() HubUI:Notify("Auto Farm Boss", "กรุณาเลือกบอสก่อน (Select Boss)", 3) end)
+                        end
+                        return
+                    end
+                    targetMob = FindBossModel(bossName)
+                    if not targetMob then
+                        _G.HubFarmState = "wait"
+                        PosMon = nil
+                        local data = Bosses[bossName]
+                        if data and data.Pos then Tween(data.Pos) end
+                        return
+                    end
+                end
+
+                local bHrp = targetMob:FindFirstChild("HumanoidRootPart")
+                local bHum = targetMob:FindFirstChild("Humanoid")
+                if not bHrp or not bHum or bHum.Health <= 0 then return end
+                _G.HubFarmState = "farm"
+                PosMon = bHrp.CFrame
+
+                -- ตีบอสแบบเดียวกับ Auto Farm Level
+                if (bHrp.Position - hrp.Position).Magnitude <= 150 then
+                    Equip(_G.ItemName)
+                    AutoHaki()
+                    local mainPart = targetMob:FindFirstChild("Head") or bHrp
+                    local regAtk, regHit = GetAttackRemotes()
+                    if regAtk then pcall(function() regAtk:FireServer(1) end) end
+                    if regHit then pcall(function() regHit:FireServer(mainPart, { { targetMob, bHrp } }) end) end
+                    local held = char and char:FindFirstChildOfClass("Tool")
+                    if held then pcall(function() held:Activate() end) end
+                end
+
+                repeat
+                    task.wait()
+                    Equip(_G.ItemName)
+                    AutoHaki()
+                    if targetMob:FindFirstChild("HumanoidRootPart") and targetMob:FindFirstChild("Humanoid") then
+                        local farmPos = targetMob.HumanoidRootPart.CFrame * CFrame.new(_G.SST.Pos_X or 0, _G.SST.Pos_Y or 25, _G.SST.Pos_Z or 0)
+                        Tween(farmPos)
+                        targetMob.Humanoid.WalkSpeed = 0
+                        targetMob.HumanoidRootPart.CanCollide = false
+                        if targetMob:FindFirstChild("Head") then targetMob.Head.CanCollide = false end
+                    end
+                until (not _G.SST.Auto_Farm_Boss and not _G.SST.Auto_Farm_All_Boss) or not targetMob.Parent
+                    or not targetMob:FindFirstChild("Humanoid") or targetMob.Humanoid.Health <= 0
+
+                if targetMob and targetMob:FindFirstChild("Humanoid") and targetMob.Humanoid.Health <= 0 then
+                    FarmStats.kills = FarmStats.kills + 1
+                end
+            end)
+        end
     end
 end)
 
@@ -1475,59 +1645,18 @@ local function SnapMaterial()
 end
 
 local function SnapBoss()
-    local found = nil
-    local ok = pcall(function()
-        local enemies = workspace:FindFirstChild("Enemies")
-        if enemies then
-            for _, v in ipairs(enemies:GetChildren()) do
-                if v.Name == _G.SST.Select_Boss and v:FindFirstChild("HumanoidRootPart") and v:FindFirstChild("Humanoid") and v.Humanoid.Health > 0 then
-                    found = v; break
-                end
-            end
-        end
-    end)
+    local found = FindBossModel(_G.SST.Select_Boss)
     if found then
         SnapTo(found.HumanoidRootPart.CFrame * CFrame.new(0, 5, 0))
+    else
+        local data = Bosses[_G.SST.Select_Boss]
+        if data and data.Pos then SnapTo(data.Pos) end
     end
 end
 
 local function SnapBossSpawn()
-    local spawns = {
-        ["The Gorilla King"] = CFrame.new(-1135, 12, -515),
-        ["Bobby"] = CFrame.new(-1135, 12, -515),
-        ["The Saw"] = CFrame.new(-1120, 40, -1580),
-        ["Yeti"] = CFrame.new(1255, 120, -1200),
-        ["Mob Leader"] = CFrame.new(-1100, 105, -1200),
-        ["Vice Admiral"] = CFrame.new(-5050, 20, 4300),
-        ["Warden"] = CFrame.new(5290, 5, 500),
-        ["Chief Warden"] = CFrame.new(5700, 70, 900),
-        ["Swan"] = CFrame.new(400, 100, 1300),
-        ["Magma Admiral"] = CFrame.new(-5313, 50, 8515),
-        ["Fishman Lord"] = CFrame.new(61122, 30, 1569),
-        ["Wysper"] = CFrame.new(-7658, 5605, -529),
-        ["Thunder God"] = CFrame.new(-7839, 5681, -1717),
-        ["Cyborg"] = CFrame.new(-5461, 50, 8457),
-        ["Ice Admiral"] = CFrame.new(520, 20, 2600),
-        ["Diamond"] = CFrame.new(1450, 50, 1500),
-        ["Jeremy"] = CFrame.new(1200, 17, 3100),
-        ["Fajita"] = CFrame.new(2200, 50, 3200),
-        ["Don Swan"] = CFrame.new(200, 120, 1100),
-        ["Smoke Admiral"] = CFrame.new(-430, 80, 1836),
-        ["Awakened Ice Admiral"] = CFrame.new(520, 20, 2600),
-        ["Tide Keeper"] = CFrame.new(-13869, 564, -7084),
-        ["Order"] = CFrame.new(3180, 10, 6800),
-        ["Darkbeard"] = CFrame.new(-5229, 20, -5297),
-        ["rip_indra"] = CFrame.new(-1300, 20, 4500),
-        ["Stone"] = CFrame.new(-9500, 170, 5800),
-        ["Island Empress"] = CFrame.new(-16548, 55, -172),
-        ["Kilo Admiral"] = CFrame.new(5600, 100, 3900),
-        ["Captain Elephant"] = CFrame.new(6241, 51, -1243),
-        ["Beautiful Pirate"] = CFrame.new(-13869, 564, -7084),
-        ["Cake Queen"] = CFrame.new(-2000, 30, -800),
-        ["Soul Reaper"] = CFrame.new(-9515, 164, 5786),
-    }
-    local p = spawns[_G.SST.Select_Boss]
-    if p then SnapTo(p) end
+    local data = Bosses[_G.SST.Select_Boss]
+    if data and data.Pos then SnapTo(data.Pos) end
 end
 
 local function SnapSword()
@@ -1611,11 +1740,6 @@ local Islands = {
     [3] = {
     },
 }
-
-local function GetWorldNum()
-    if World2 then return 2 elseif World3 then return 3 end
-    return 1
-end
 
 -- รายชื่อเกาะสำหรับ Dropdown: IslandList[1..3] = { ชื่อเกาะ, ... }
 local IslandList = { [1] = {}, [2] = {}, [3] = {} }
