@@ -442,7 +442,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     end
                     islandApi.refresh = refreshIsland
 
-                    -- เมนูวงกลมเรียงแถวข้างล่าง Island: แตะ Island อีกครั้ง = กลับสู่สภาพเดิม
+                    -- เมนูวงกลมครึ่งวงกลมด้านล่าง Island: แตะ Island อีกครั้ง = กลับสู่สภาพเดิม
                     local islandMenu = nil
                     local islandMenuBtns = {}
                     local function closeIslandMenu(instant)
@@ -454,18 +454,14 @@ function Update:AddWindow(hubName, logo, keybind)
                             if m.Parent then m:Destroy() end
                             return
                         end
-                        TweenService:Create(m, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-                            Position = m.Position + UDim2.new(0, 0, 0, -8),
-                            BackgroundTransparency = 1
-                        }):Play()
                         for _, c in ipairs(m:GetChildren()) do
                             if c:IsA("TextButton") then
-                                TweenService:Create(c, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+                                TweenService:Create(c, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
                                     Size = UDim2.new(0, 0, 0, 0)
                                 }):Play()
                             end
                         end
-                        task.delay(0.18, function()
+                        task.delay(0.16, function()
                             if m and m.Parent then m:Destroy() end
                         end)
                     end
@@ -482,36 +478,27 @@ function Update:AddWindow(hubName, logo, keybind)
                         end
                         local cx = pill.AbsolutePosition.X + pill.AbsoluteSize.X / 2
                         local topY = pill.AbsolutePosition.Y + pill.AbsoluteSize.Y
-                        local dock = Instance.new("Frame", IDekhere_Hub)
-                        dock.Name = "IslandRoundMenu"
-                        dock.AnchorPoint = Vector2.new(0.5, 0)
-                        dock.Position = UDim2.new(0, cx, 0, topY + 6)
-                        dock.Size = UDim2.new(0, 372, 0, 48)
-                        dock.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
-                        dock.BackgroundTransparency = 0.1
-                        dock.ZIndex = 10002
-                        Instance.new("UICorner", dock).CornerRadius = UDim.new(1, 0)
-                        local dockGrad = Instance.new("UIGradient", dock)
-                        dockGrad.Rotation = 90
-                        dockGrad.Color = ColorSequence.new(Color3.fromRGB(36, 36, 44), Color3.fromRGB(13, 13, 17))
-                        local dockStroke = Instance.new("UIStroke", dock)
-                        dockStroke.Color = Color3.fromRGB(255, 255, 255)
-                        dockStroke.Thickness = 1
-                        dockStroke.Transparency = 0.82
-                        local dockLayout = Instance.new("UIListLayout", dock)
-                        dockLayout.FillDirection = Enum.FillDirection.Horizontal
-                        dockLayout.Padding = UDim.new(0, 4)
-                        dockLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-                        dockLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-                        islandMenu = dock
-                        TweenService:Create(dock, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                            Position = UDim2.new(0, cx, 0, topY + 10)
-                        }):Play()
+                        local holder = Instance.new("Frame", IDekhere_Hub)
+                        holder.Name = "IslandRoundMenu"
+                        holder.AnchorPoint = Vector2.new(0.5, 0)
+                        holder.Position = UDim2.new(0, cx, 0, topY + 2)
+                        holder.Size = UDim2.new(0, 0, 0, 0)
+                        holder.BackgroundTransparency = 1
+                        holder.ZIndex = 10002
+                        islandMenu = holder
                         local itemIndex = 0
-                        local function addRound(text, color, onClick, key)
+                        local radius = 112
+                        local spread = 150
+                        local function addRound(name, text, color, onClick, key)
                             itemIndex = itemIndex + 1
-                            local b = Instance.new("TextButton", dock)
-                            b.LayoutOrder = itemIndex
+                            local deg = (spread / 2) - ((itemIndex - 1) * (spread / 7))
+                            local ang = math.rad(deg)
+                            local dx = math.cos(ang) * radius
+                            local dy = math.sin(ang) * radius
+                            local b = Instance.new("TextButton", holder)
+                            b.Name = "IslandBtn_" .. name
+                            b.AnchorPoint = Vector2.new(0.5, 0.5)
+                            b.Position = UDim2.new(0, dx, 0, dy)
                             b.Size = UDim2.new(0, 0, 0, 0)
                             b.AutoButtonColor = false
                             b.Text = ""
@@ -534,18 +521,18 @@ function Update:AddWindow(hubName, logo, keybind)
                             lbl.TextSize = 9
                             lbl.ZIndex = 10004
                             b.MouseEnter:Connect(function()
-                                TweenService:Create(b, TweenInfo.new(0.12), { Size = UDim2.new(0, 42, 0, 42) }):Play()
+                                TweenService:Create(b, TweenInfo.new(0.12), { Size = UDim2.new(0, 48, 0, 48) }):Play()
                                 st2.Transparency = 0.2
                             end)
                             b.MouseLeave:Connect(function()
-                                TweenService:Create(b, TweenInfo.new(0.12), { Size = UDim2.new(0, 38, 0, 38) }):Play()
+                                TweenService:Create(b, TweenInfo.new(0.12), { Size = UDim2.new(0, 44, 0, 44) }):Play()
                                 st2.Transparency = 0.78
                             end)
                             b.MouseButton1Click:Connect(onClick)
                             task.delay((itemIndex - 1) * 0.025, function()
                                 if b and b.Parent then
                                     TweenService:Create(b, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                                        Size = UDim2.new(0, 38, 0, 38)
+                                        Size = UDim2.new(0, 44, 0, 44)
                                     }):Play()
                                 end
                             end)
@@ -553,24 +540,24 @@ function Update:AddWindow(hubName, logo, keybind)
                                 table.insert(islandMenuBtns, { btn = b, color = color, key = key })
                             end
                         end
-                        addRound("View", Color3.fromRGB(70, 70, 85), function()
+                        addRound("View", "View", Color3.fromRGB(70, 70, 85), function()
                             islandView = islandView % 3 + 1
                             refreshIsland()
                             closeIslandMenu()
                         end)
-                        addRound("Open", Color3.fromRGB(45, 45, 55), function()
+                        addRound("Open", "Open", Color3.fromRGB(45, 45, 55), function()
                             closeIslandMenu()
                             toggleRestore()
                         end)
-                        addRound("Farm", Color3.fromRGB(0, 145, 90), function() toggleSetting("Auto_Farm_Level") end, "Auto_Farm_Level")
-                        addRound("Atk", Color3.fromRGB(0, 110, 170), function() toggleSetting("Auto_Attack") end, "Auto_Attack")
-                        addRound("Bring", Color3.fromRGB(110, 75, 190), function() toggleSetting("Bring_Mob") end, "Bring_Mob")
-                        addRound("Island", Color3.fromRGB(0, 130, 140), function()
+                        addRound("Farm", "Farm", Color3.fromRGB(0, 145, 90), function() toggleSetting("Auto_Farm_Level") end, "Auto_Farm_Level")
+                        addRound("Atk", "Atk", Color3.fromRGB(0, 110, 170), function() toggleSetting("Auto_Attack") end, "Auto_Attack")
+                        addRound("Bring", "Bring", Color3.fromRGB(110, 75, 190), function() toggleSetting("Bring_Mob") end, "Bring_Mob")
+                        addRound("Island", "Island", Color3.fromRGB(0, 130, 140), function()
                             closeIslandMenu()
                             if _G.HubTeleportIsland then _G.HubTeleportIsland() end
                         end)
-                        addRound("Chest", Color3.fromRGB(185, 130, 0), function() toggleSetting("Auto_Chest") end, "Auto_Chest")
-                        addRound("Stop", Color3.fromRGB(185, 50, 50), function()
+                        addRound("Chest", "Chest", Color3.fromRGB(185, 130, 0), function() toggleSetting("Auto_Chest") end, "Auto_Chest")
+                        addRound("Stop", "Stop", Color3.fromRGB(185, 50, 50), function()
                             if _G.SST then
                                 _G.SST.Auto_Farm_Level = false
                                 _G.SST.Auto_Farm_Material = false
@@ -1146,13 +1133,37 @@ function Update:AddWindow(hubName, logo, keybind)
                         if wasRadial then
                             finishRadial(lastPointer)
                             scaleMini(baseSize)
-                        elseif wasLong or wasDrag or held >= 0.5 then
+                        elseif wasDrag then
+                            closeRadial()
+                            scaleMini(baseSize)
+                            -- ลากปล่อยใกล้ขอบจอ = ดูดติดขอบ
+                            local cam = workspace.CurrentCamera
+                            local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+                            local ap = restoreBtn.AbsolutePosition
+                            local sz = restoreBtn.AbsoluteSize
+                            local edgeDist = 40
+                            if ap.X <= edgeDist or ap.X + sz.X >= vp.X - edgeDist or ap.Y <= edgeDist or ap.Y + sz.Y >= vp.Y - edgeDist then
+                                local tx = restoreBtn.Position.X.Offset
+                                local ty = restoreBtn.Position.Y.Offset
+                                if ap.X + sz.X / 2 < vp.X / 2 then
+                                    tx = 0
+                                else
+                                    tx = vp.X - sz.X
+                                end
+                                ty = math.clamp(ty, 0, math.max(0, vp.Y - sz.Y))
+                                TweenService:Create(restoreBtn, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                                    Position = UDim2.new(0, tx, 0, ty)
+                                }):Play()
+                                setDocked(true)
+                            end
+                        elseif wasLong or held >= 0.5 then
                             closeRadial()
                             scaleMini(baseSize)
                         elseif docked then
-                            -- ปุ่มหดอยู่ที่ขอบจอ แตะครั้งแรก = เด้งกลับ
+                            -- ปุ่มหดอยู่ที่ขอบจอ แตะครั้งแรก = เด้งกลับแล้วเปิด Hub
                             setDocked(false)
                             showMiniBubble()
+                            toggleRestore()
                         else
                             scaleMini(hovered and 50 or baseSize)
                             showMiniBubble()
