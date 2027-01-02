@@ -1586,59 +1586,16 @@ local function SnapFruit()
 end
 
 -- ================================================================
--- ISLAND TELEPORT (ข้อมูลเกาะจาก Redz Hub V2 — แยกตาม Sea)
+-- ISLAND TELEPORT (โครงว่างไว้รอใส่ข้อมูลเกาะเอง)
+-- ข้อมูลเกาะ/พิกัดเดิมที่มาจาก Redz ถูกลบออกหมดแล้ว
+-- วิธีเพิ่มเกาะ: ใส่ { "ชื่อเกาะ", X, Y, Z } ใน Islands[sea]
 -- ================================================================
 local Islands = {
     [1] = {
-        { "Starter Island (Pirate)", 889, 17, 1434 },
-        { "Starter Island (Marine)", -2728, 25, 2056 },
-        { "Middle Town", -688, 15, 1585 },
-        { "Jungle", -1614, 37, 146 },
-        { "Pirate Village", -1173, 45, 3837 },
-        { "Desert", 897, 6, 4389 },
-        { "Frozen Village", 1298, 87, -1344 },
-        { "Marine Fortress", -4810, 21, 4359 },
-        { "Skylands", -4814, 718, -2551 },
-        { "Upper Skylands", -4652, 873, -1754 },
-        { "Second Skyland (Top)", -7895, 5547, -380 },
-        { "Prison", 4870, 6, 736 },
-        { "Colosseum", -1535, 7, -3014 },
-        { "Magma Village", -5290, 9, 8349 },
-        { "Underwater City", 61164, 5, 1820 },
-        { "Fountain City", 5258, 39, 4052 },
     },
     [2] = {
-        { "Kingdom of Rose (Spawn)", -11, 29, 2771 },
-        { "Kingdom of Rose (Town)", -427, 73, 1835 },
-        { "Cafe", -382, 73, 290 },
-        { "Green Zone", -2258, 73, -2696 },
-        { "Graveyard", -5552, 194, -776 },
-        { "Snow Mountain", 752, 408, -5277 },
-        { "Hot and Cold", -5897, 18, -5096 },
-        { "Cursed Ship", 919, 125, 32869 },
-        { "Ice Castle", 5505, 40, -6178 },
-        { "Forgotten Island", -3050, 240, -10178 },
-        { "Dark Arena", 3494, 13, -3259 },
-        { "Flamingo Mansion", -317, 331, 597 },
-        { "Flamingo Room", 2285, 15, 905 },
-        { "Usopp Island", 4816, 8, 2863 },
     },
     [3] = {
-        { "Port Town", -334, 7, 5300 },
-        { "Hydra Island", 5756, 610, -282 },
-        { "Great Tree", 2681, 1682, -7190 },
-        { "Great Tree (Base)", 2180, 29, -6738 },
-        { "Castle on the Sea", -5073, 315, -3153 },
-        { "Floating Turtle (Mansion)", -12471, 374, -7551 },
-        { "Floating Turtle (Forest)", -12528, 332, -8658 },
-        { "Haunted Castle", -9517, 142, 5528 },
-        { "Peanut Island", -2062, 50, -10232 },
-        { "Ice Cream Island", -902, 79, -10988 },
-        { "Cake Island", -1897, 14, -11576 },
-        { "Candy Cane Island", -1038, 10, -14076 },
-        { "Chocolate Island", 150, 25, -12777 },
-        { "Tiki Outpost", -16224, 9, 439 },
-        { "Musketeer Pirate", 5241, 23, 129 },
     },
 }
 
