@@ -407,14 +407,13 @@ local function GetAttackRemotes()
     return foundA, foundH
 end
 
--- Fast Attack: เลือกศัตรูทุกตัวใน workspace.Enemies ที่ยังมีชีวิต (แบบเดียวกับโค้ดเก่า)
--- ส่ง HumanoidRootPart ของตัวใกล้สุดเป็นเป้าหมายหลัก, each entry = { enemy, HumanoidRootPart }
+local attackCount = 0
+
 local function GetAttackTargets(hrp)
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return nil, nil end
 
-    -- ระยะที่ยอมส่งเป็นเป้าหมาย (กันส่งมอนไกลทั้งแมพจนเซิร์ฟเวอร์ไม่รับ)
-    local maxRange = math.max(50, _G.SST and _G.SST.Distance_For_Tp or 150)
+    local maxRange = 60
     local slots = {}
     for _, enemy in ipairs(enemies:GetChildren()) do
         local eHrp = enemy:FindFirstChild("HumanoidRootPart")
@@ -430,12 +429,19 @@ local function GetAttackTargets(hrp)
     if #slots == 0 then return nil, nil end
     table.sort(slots, function(a, b) return a.dist < b.dist end)
 
-    -- เป้าหมายหลักใช้ Head (เซิร์ฟเวอร์เกมตรวจ từ Head) ถ้าไม่มีค่อยใช้ HumanoidRootPart
-    local nearest = slots[1].enemy
-    local mainPart = nearest:FindFirstChild("Head") or slots[1].part
+    -- สลับเป้าหลักทุกครั้งที่ตี
+    attackCount = attackCount + 1
+    local mainIndex = (attackCount % #slots) + 1
+
+    local mainPart
     local targets = {}
-    for _, s in ipairs(slots) do
-        table.insert(targets, { s.enemy, s.part })
+    for i, s in ipairs(slots) do
+        local part = s.enemy:FindFirstChild("Head") or s.part
+        if i == mainIndex then
+            mainPart = part
+        else
+            table.insert(targets, { s.enemy, part })
+        end
     end
     return mainPart, targets
 end
@@ -447,33 +453,23 @@ function Click()
         local humanoid = char and char:FindFirstChild("Humanoid")
         if not char or not hrp or not humanoid then return false end
 
-        -- Fast Attack: ไม่สวม/เปลี่ยนอาวุธให้เอง แค่เช็คว่าถือของอยู่ไหม
-        local tool = char:FindFirstChildOfClass("Tool")
-        if not tool then return false end
+        if not char:FindFirstChildOfClass("Tool") then return false end
 
         local mainPart, targets = GetAttackTargets(hrp)
         if not mainPart then return false end
 
-        local fired = false
         local regAtk, regHit = GetAttackRemotes()
-        if regAtk then
-            pcall(function() regAtk:FireServer(1) end)
-            fired = true
-        end
-        if regHit then
-            -- ยิงรวมทุกตัวในครั้งเดียว
-            pcall(function() regHit:FireServer(mainPart, targets) end)
-            -- แล้วยิงแยกเป็นรายตัวด้วย Head ของแต่ละตัว เผื่อเซิร์ฟเวอร์รับเป้าหมายเดียวต่อครั้ง
-            for i = 1, #targets do
-                local e, p = targets[i][1], targets[i][2]
-                local eh = e:FindFirstChild("Head") or p
-                pcall(function() regHit:FireServer(eh, { { e, p } }) end)
-            end
-            fired = true
+        if not regAtk or not regHit then
+            warn("ไม่เจอ remote โจมตี")
+            return false
         end
 
-        return fired
+        print("main:", mainPart.Parent.Name, "others:", #targets) -- ลบได้เมื่อเทสเสร็จ
+        regAtk:FireServer(0)
+        regHit:FireServer(mainPart, targets)
+        return true
     end)
+    if not success then warn("Click:", attacked) end
     return success and attacked == true
 end
 
