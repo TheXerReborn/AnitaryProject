@@ -441,56 +441,9 @@ function Click()
         local humanoid = char and char:FindFirstChild("Humanoid")
         if not char or not hrp or not humanoid then return false end
 
-        -- ใส่เครื่องมือที่เลือกจาก Backpack ถ้ายังไม่ได้ถือ
-        local wanted = _G.ItemName
-        local itemType = _G.SST and _G.SST.Select_Item_Type or "Melee"
-        local function isRightType(v)
-            if not v:IsA("Tool") then return false end
-            local tip = v.ToolTip
-            if tip == itemType then return true end
-            if itemType == "Blox Fruit" and (tip == "Fruit" or tip == "Blox Fruit") then return true end
-            return false
-        end
-        -- ถ้าไอเทมที่จำไว้ไม่ตรงประเภทที่เลือก ให้หาใหม่
-        local toolInBag = wanted and wanted ~= "" and LocalPlayer.Backpack:FindFirstChild(wanted) or nil
-        local toolInChar = wanted and wanted ~= "" and char:FindFirstChild(wanted) or nil
-        local heldTool = char:FindFirstChildOfClass("Tool")
-        local wantedOk = (toolInBag and isRightType(toolInBag)) or (toolInChar and isRightType(toolInChar)) or (heldTool and isRightType(heldTool))
-        if not wantedOk then
-            wanted = nil
-            for _, v in ipairs(LocalPlayer.Backpack:GetChildren()) do
-                if isRightType(v) then
-                    wanted = v.Name
-                    _G.ItemName = wanted
-                    break
-                end
-            end
-            if not wanted then
-                for _, v in ipairs(char:GetChildren()) do
-                    if isRightType(v) then
-                        wanted = v.Name
-                        _G.ItemName = wanted
-                        break
-                    end
-                end
-            end
-            -- ถ้าไม่เจอของตรงประเภท ให้ถือ Tool ไหนก็ได้ที่ยังมี (กันเซิร์ฟเวอร์ไม่ให้ตีเพราะมือเปล่า)
-            if not wanted then
-                for _, v in ipairs(LocalPlayer.Backpack:GetChildren()) do
-                    if v:IsA("Tool") then wanted = v.Name break end
-                end
-            end
-        end
-        if wanted and wanted ~= "" then
-            local toolInChar = char:FindFirstChild(wanted)
-            if not toolInChar then
-                local toolInBag = LocalPlayer.Backpack:FindFirstChild(wanted)
-                if toolInBag then
-                    pcall(function() humanoid:EquipTool(toolInBag) end)
-                    task.wait() -- รอ 1 frame ให้ Tool ถูกย้ายเข้า Character
-                end
-            end
-        end
+        -- Fast Attack: ไม่สวม/เปลี่ยนอาวุธให้เอง แค่เช็คว่าถือของอยู่ไหม
+        local tool = char:FindFirstChildOfClass("Tool")
+        if not tool then return false end
 
         local mainPart, targets = GetAttackTargets(hrp)
         if not mainPart then return false end
@@ -506,12 +459,8 @@ function Click()
             fired = true
         end
 
-        -- Activate Tool ด้วย (ถ้าไอเทมเป็น Tool จริง)
-        local tool = char:FindFirstChildOfClass("Tool")
-        if tool then
-            pcall(function() tool:Activate() end)
-            fired = true
-        end
+        -- Activate Tool ที่ถืออยู่
+        pcall(function() tool:Activate() end)
 
         return fired
     end)
@@ -1254,7 +1203,6 @@ task.spawn(function()
                 elseif dist < 8 then
                     Tween(PosEnemy * CFrame.new(0, 10, 12))
                 end
-                Equip(_G.ItemName)
                 AutoHaki()
                 -- ตีเป้าหมายโดยตรง
                 if (mHrp.Position - hrp.Position).Magnitude <= 150 then
@@ -1346,7 +1294,6 @@ task.spawn(function()
                         local mHum = targetMob:FindFirstChild("Humanoid")
                         local hitPart = targetMob:FindFirstChild("Head") or mHrp
                         if mHrp and mHum and mHum.Health > 0 and (mHrp.Position - hrp.Position).Magnitude <= 150 then
-                            Equip(_G.ItemName)
                             AutoHaki()
                             local regAtk, regHit = GetAttackRemotes()
                             if regAtk then pcall(function() regAtk:FireServer(1) end) end
@@ -1357,7 +1304,6 @@ task.spawn(function()
                     end
                     repeat
                         task.wait()
-                        Equip(_G.ItemName)
                         AutoHaki()
                         if targetMob:FindFirstChild("HumanoidRootPart") and targetMob:FindFirstChild("Humanoid") then
                             local farmPos = targetMob.HumanoidRootPart.CFrame * CFrame.new(_G.SST.Pos_X or 0, _G.SST.Pos_Y or 25, _G.SST.Pos_Z or 0)
