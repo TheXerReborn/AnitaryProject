@@ -430,7 +430,9 @@ local function GetAttackTargets(hrp)
     if #slots == 0 then return nil, nil end
     table.sort(slots, function(a, b) return a.dist < b.dist end)
 
-    local mainPart = slots[1].part
+    -- เป้าหมายหลักใช้ Head (เซิร์ฟเวอร์เกมตรวจ từ Head) ถ้าไม่มีค่อยใช้ HumanoidRootPart
+    local nearest = slots[1].enemy
+    local mainPart = nearest:FindFirstChild("Head") or slots[1].part
     local targets = {}
     for _, s in ipairs(slots) do
         table.insert(targets, { s.enemy, s.part })
@@ -461,6 +463,12 @@ function Click()
         if regHit then
             pcall(function() regHit:FireServer(mainPart, targets) end)
             fired = true
+            -- ยิงรายตัวให้มอนตัวที่เหลือด้วย เผื่อเซิร์ฟเวอร์รับเป้าหมายเดียวต่อครั้ง
+            for i = 2, #targets do
+                local e, p = targets[i][1], targets[i][2]
+                local eh = e:FindFirstChild("Head") or p
+                pcall(function() regHit:FireServer(eh, { { e, p } }) end)
+            end
         end
 
         -- Activate Tool ที่ถืออยู่
@@ -1301,12 +1309,12 @@ task.spawn(function()
                         if mHrp and mHum and mHum.Health > 0 and (mHrp.Position - hrp.Position).Magnitude <= 150 then
                             Equip(_G.ItemName)
                             AutoHaki()
-                            -- เก็บมอนทุกตัวที่อยู่ใกล้ เป็นเป้าหมายให้ตีพร้อมกัน
+                            -- เก็บมอนทุกตัวที่อยู่ใกล้ (ทุกชนิด) เป็นเป้าหมายให้ตีพร้อมกัน
                             local targets = { { targetMob, mHrp } }
                             local hitRange = math.max(50, _G.SST.Distance_For_Tp or 150)
                             if enemies then
                                 for _, v in ipairs(enemies:GetChildren()) do
-                                    if v ~= targetMob and (v.Name == Mon or string.find(v.Name, NameMon)) then
+                                    if v ~= targetMob then
                                         local vHrp = v:FindFirstChild("HumanoidRootPart")
                                         local vHum = v:FindFirstChild("Humanoid")
                                         if vHrp and vHum and vHum.Health > 0 and (vHrp.Position - mHrp.Position).Magnitude <= hitRange then
@@ -1315,9 +1323,18 @@ task.spawn(function()
                                     end
                                 end
                             end
+                            local mainPart = targetMob:FindFirstChild("Head") or mHrp
                             local regAtk, regHit = GetAttackRemotes()
                             if regAtk then pcall(function() regAtk:FireServer(1) end) end
-                            if regHit then pcall(function() regHit:FireServer(mHrp, targets) end) end
+                            if regHit then
+                                pcall(function() regHit:FireServer(mainPart, targets) end)
+                                -- ยิงรายตัวเพิ่มสำหรับมอนตัวที่เหลือ
+                                for i = 2, #targets do
+                                    local e, p = targets[i][1], targets[i][2]
+                                    local eh = e:FindFirstChild("Head") or p
+                                    pcall(function() regHit:FireServer(eh, { { e, p } }) end)
+                                end
+                            end
                             local held = char and char:FindFirstChildOfClass("Tool")
                             if held then pcall(function() held:Activate() end) end
                         end

@@ -442,135 +442,6 @@ function Update:AddWindow(hubName, logo, keybind)
                     end
                     islandApi.refresh = refreshIsland
 
-                    -- เมนูวงกลมครึ่งวงกลมด้านล่าง Island: แตะ Island อีกครั้ง = กลับสู่สภาพเดิม
-                    local islandMenu = nil
-                    local islandMenuBtns = {}
-                    local function closeIslandMenu(instant)
-                        local m = islandMenu
-                        if not m then return end
-                        islandMenu = nil
-                        islandMenuBtns = {}
-                        if instant == true then
-                            if m.Parent then m:Destroy() end
-                            return
-                        end
-                        for _, c in ipairs(m:GetChildren()) do
-                            if c:IsA("TextButton") then
-                                TweenService:Create(c, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-                                    Size = UDim2.new(0, 0, 0, 0)
-                                }):Play()
-                            end
-                        end
-                        task.delay(0.16, function()
-                            if m and m.Parent then m:Destroy() end
-                        end)
-                    end
-                    local function toggleSetting(key)
-                        if _G.SST then
-                            _G.SST[key] = not _G.SST[key]
-                            if _G.SST_Save then pcall(_G.SST_Save) end
-                        end
-                    end
-                    local function openIslandMenu()
-                        if islandMenu and islandMenu.Parent then
-                            closeIslandMenu()
-                            return
-                        end
-                        local cx = pill.AbsolutePosition.X + pill.AbsoluteSize.X / 2
-                        local topY = pill.AbsolutePosition.Y + pill.AbsoluteSize.Y
-                        local holder = Instance.new("Frame", IDekhere_Hub)
-                        holder.Name = "IslandRoundMenu"
-                        holder.AnchorPoint = Vector2.new(0.5, 0)
-                        holder.Position = UDim2.new(0, cx, 0, topY + 2)
-                        holder.Size = UDim2.new(0, 0, 0, 0)
-                        holder.BackgroundTransparency = 1
-                        holder.ZIndex = 10002
-                        islandMenu = holder
-                        local itemIndex = 0
-                        local radius = 112
-                        local spread = 150
-                        local function addRound(name, text, color, onClick, key)
-                            itemIndex = itemIndex + 1
-                            local deg = (spread / 2) - ((itemIndex - 1) * (spread / 7))
-                            local ang = math.rad(deg)
-                            local dx = math.cos(ang) * radius
-                            local dy = math.sin(ang) * radius
-                            local b = Instance.new("TextButton", holder)
-                            b.Name = "IslandBtn_" .. name
-                            b.AnchorPoint = Vector2.new(0.5, 0.5)
-                            b.Position = UDim2.new(0, dx, 0, dy)
-                            b.Size = UDim2.new(0, 0, 0, 0)
-                            b.AutoButtonColor = false
-                            b.Text = ""
-                            b.ZIndex = 10003
-                            b.BackgroundColor3 = key and color:Lerp(Color3.fromRGB(36, 36, 44), 0.6) or color
-                            Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
-                            local grad = Instance.new("UIGradient", b)
-                            grad.Rotation = 90
-                            grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.76, 0.76, 0.76))
-                            local st2 = Instance.new("UIStroke", b)
-                            st2.Color = Color3.fromRGB(255, 255, 255)
-                            st2.Thickness = 1
-                            st2.Transparency = 0.78
-                            local lbl = Instance.new("TextLabel", b)
-                            lbl.Size = UDim2.new(1, 0, 1, 0)
-                            lbl.BackgroundTransparency = 1
-                            lbl.Text = text
-                            lbl.Font = Enum.Font.GothamBold
-                            lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-                            lbl.TextSize = 9
-                            lbl.ZIndex = 10004
-                            b.MouseEnter:Connect(function()
-                                TweenService:Create(b, TweenInfo.new(0.12), { Size = UDim2.new(0, 48, 0, 48) }):Play()
-                                st2.Transparency = 0.2
-                            end)
-                            b.MouseLeave:Connect(function()
-                                TweenService:Create(b, TweenInfo.new(0.12), { Size = UDim2.new(0, 44, 0, 44) }):Play()
-                                st2.Transparency = 0.78
-                            end)
-                            b.MouseButton1Click:Connect(onClick)
-                            task.delay((itemIndex - 1) * 0.025, function()
-                                if b and b.Parent then
-                                    TweenService:Create(b, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                                        Size = UDim2.new(0, 44, 0, 44)
-                                    }):Play()
-                                end
-                            end)
-                            if key then
-                                table.insert(islandMenuBtns, { btn = b, color = color, key = key })
-                            end
-                        end
-                        addRound("View", "View", Color3.fromRGB(70, 70, 85), function()
-                            islandView = islandView % 3 + 1
-                            refreshIsland()
-                            closeIslandMenu()
-                        end)
-                        addRound("Open", "Open", Color3.fromRGB(45, 45, 55), function()
-                            closeIslandMenu()
-                            toggleRestore()
-                        end)
-                        addRound("Farm", "Farm", Color3.fromRGB(0, 145, 90), function() toggleSetting("Auto_Farm_Level") end, "Auto_Farm_Level")
-                        addRound("Atk", "Atk", Color3.fromRGB(0, 110, 170), function() toggleSetting("Auto_Attack") end, "Auto_Attack")
-                        addRound("Bring", "Bring", Color3.fromRGB(110, 75, 190), function() toggleSetting("Bring_Mob") end, "Bring_Mob")
-                        addRound("Island", "Island", Color3.fromRGB(0, 130, 140), function()
-                            closeIslandMenu()
-                            if _G.HubTeleportIsland then _G.HubTeleportIsland() end
-                        end)
-                        addRound("Chest", "Chest", Color3.fromRGB(185, 130, 0), function() toggleSetting("Auto_Chest") end, "Auto_Chest")
-                        addRound("Stop", "Stop", Color3.fromRGB(185, 50, 50), function()
-                            if _G.SST then
-                                _G.SST.Auto_Farm_Level = false
-                                _G.SST.Auto_Farm_Material = false
-                                _G.SST.Auto_Chest = false
-                                _G.SST.Auto_Chest_Island = false
-                                _G.SST.Auto_Collect_Fruit = false
-                                _G.SST.Auto_Attack = false
-                                if _G.SST_Save then pcall(_G.SST_Save) end
-                            end
-                            if _G.SST_StopTween then pcall(_G.SST_StopTween) end
-                            closeIslandMenu()
-                        end)
-                    end
                     -- Pulse animation on StatusDot + ขอบเปลี่ยนสีตามสถานะ + สีปุ่มลัด
                     task.spawn(function()
                         while pill and pill.Parent do
@@ -581,11 +452,6 @@ function Update:AddWindow(hubName, logo, keybind)
                             for _, q in ipairs(quickBtns) do
                                 local on = _G.SST and _G.SST[q.key]
                                 q.btn.BackgroundColor3 = on and q.color or q.color:Lerp(Color3.new(0, 0, 0), 0.55)
-                            end
-                            for _, q in ipairs(islandMenuBtns) do
-                                local on = _G.SST and _G.SST[q.key]
-                                q.btn.BackgroundColor3 = on and q.color or q.color:Lerp(Color3.fromRGB(36, 36, 44), 0.6)
-                                q.btn.BackgroundTransparency = 0
                             end
                             TweenService:Create(dot, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
                                 BackgroundTransparency = 0.65
@@ -625,7 +491,6 @@ function Update:AddWindow(hubName, logo, keybind)
                         expanded = not expanded
                         expandBtn.Text = expanded and "▴" or "▾"
                         qPanel.Visible = expanded
-                        if expanded then closeIslandMenu() end
                         TweenService:Create(pill, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
                             Size = expanded and UDim2.new(0, 390, 0, 82) or UDim2.new(0, 390, 0, 34)
                         }):Play()
@@ -635,10 +500,6 @@ function Update:AddWindow(hubName, logo, keybind)
                         Size = UDim2.new(0, 390, 0, 34)
                     }):Play()
 
-                    -- แตะที่ Island หนึ่งครั้ง = เปิดเมนูวงกลม / แตะอีกครั้ง = กลับสู่สภาพเดิม
-                    header.MouseButton1Click:Connect(function()
-                        openIslandMenu()
-                    end)
                 end)
             else
                 local shrinkTween = TweenService:Create(Main, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
