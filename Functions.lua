@@ -1144,9 +1144,7 @@ function BringMobs(names, center)
                 local dist = (mobHrp.Position - hrp.Position).Magnitude
                 if dist <= limit and dist > 3 then
                     pcall(function()
-                        TweenService:Create(mobHrp, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                            CFrame = center
-                        }):Play()
+                        mobHrp.CFrame = center
                         mobHrp.Velocity = Vector3.new(0, 0, 0)
                         mobHrp.RotVelocity = Vector3.new(0, 0, 0)
                         mobHrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
