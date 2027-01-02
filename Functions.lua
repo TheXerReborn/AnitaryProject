@@ -413,13 +413,17 @@ local function GetAttackTargets(hrp)
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return nil, nil end
 
+    -- ระยะที่ยอมส่งเป็นเป้าหมาย (กันส่งมอนไกลทั้งแมพจนเซิร์ฟเวอร์ไม่รับ)
+    local maxRange = math.max(50, _G.SST and _G.SST.Distance_For_Tp or 150)
     local slots = {}
     for _, enemy in ipairs(enemies:GetChildren()) do
         local eHrp = enemy:FindFirstChild("HumanoidRootPart")
         local eHum = enemy:FindFirstChild("Humanoid")
         if eHrp and eHum and eHum.Health > 0 then
             local dist = (eHrp.Position - hrp.Position).Magnitude
-            table.insert(slots, { enemy = enemy, part = eHrp, dist = dist })
+            if dist <= maxRange then
+                table.insert(slots, { enemy = enemy, part = eHrp, dist = dist })
+            end
         end
     end
 
@@ -1297,9 +1301,23 @@ task.spawn(function()
                         if mHrp and mHum and mHum.Health > 0 and (mHrp.Position - hrp.Position).Magnitude <= 150 then
                             Equip(_G.ItemName)
                             AutoHaki()
+                            -- เก็บมอนทุกตัวที่อยู่ใกล้ เป็นเป้าหมายให้ตีพร้อมกัน
+                            local targets = { { targetMob, mHrp } }
+                            local hitRange = math.max(50, _G.SST.Distance_For_Tp or 150)
+                            if enemies then
+                                for _, v in ipairs(enemies:GetChildren()) do
+                                    if v ~= targetMob and (v.Name == Mon or string.find(v.Name, NameMon)) then
+                                        local vHrp = v:FindFirstChild("HumanoidRootPart")
+                                        local vHum = v:FindFirstChild("Humanoid")
+                                        if vHrp and vHum and vHum.Health > 0 and (vHrp.Position - mHrp.Position).Magnitude <= hitRange then
+                                            table.insert(targets, { v, vHrp })
+                                        end
+                                    end
+                                end
+                            end
                             local regAtk, regHit = GetAttackRemotes()
                             if regAtk then pcall(function() regAtk:FireServer(1) end) end
-                            if regHit then pcall(function() regHit:FireServer(mHrp, { { targetMob, mHrp } }) end) end
+                            if regHit then pcall(function() regHit:FireServer(mHrp, targets) end) end
                             local held = char and char:FindFirstChildOfClass("Tool")
                             if held then pcall(function() held:Activate() end) end
                         end
