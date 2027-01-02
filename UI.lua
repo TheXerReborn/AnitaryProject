@@ -745,6 +745,10 @@ function Update:AddWindow(hubName, logo, keybind)
                             if st.Auto_Farm_Material then n = n + 1 end
                             if st.Auto_Farm_Boss then n = n + 1 end
                             if st.Auto_Farm_All_Boss then n = n + 1 end
+                            if st.Auto_Second_Sea then n = n + 1 end
+                            if st.Auto_Third_Sea then n = n + 1 end
+                            if st.Auto_Find_Sword then n = n + 1 end
+                            if st.Auto_Farm_Money then n = n + 1 end
                             if st.Auto_Chest then n = n + 1 end
                             if st.Auto_Chest_Island then n = n + 1 end
                             if st.Auto_Collect_Fruit then n = n + 1 end

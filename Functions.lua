@@ -376,7 +376,7 @@ end
 task.spawn(function()
     while task.wait(0.1) do
         pcall(function()
-            local active = _G.SST.Auto_Farm_Level or _G.SST.Auto_Farm_Boss or _G.SST.Auto_Farm_All_Boss or _G.SST.Auto_Second_Sea or _G.SST.Auto_Third_Sea or _G.SST.Auto_Farm_Material or _G.SST.Auto_Find_Sword
+            local active = _G.SST.Auto_Farm_Level or _G.SST.Auto_Farm_Money or _G.SST.Auto_Farm_Boss or _G.SST.Auto_Farm_All_Boss or _G.SST.Auto_Second_Sea or _G.SST.Auto_Third_Sea or _G.SST.Auto_Farm_Material or _G.SST.Auto_Find_Sword
                 or (currentTween and currentTween.PlaybackState == Enum.PlaybackState.Playing)
             local char = LocalPlayer.Character
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -1461,7 +1461,7 @@ end)
 -- 8. Auto Farm Level Main Loop
 task.spawn(function()
     while task.wait(0.05) do
-        if _G.SST.Auto_Farm_Level then
+        if _G.SST.Auto_Farm_Level or _G.SST.Auto_Farm_Money then
             pcall(function()
                 if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
                 local player = LocalPlayer
@@ -1631,24 +1631,8 @@ task.spawn(function()
     end
 end)
 
--- 10b. Auto Farm Money (Beta) - ยังไม่มี Remote ที่ใช้ได้ จึงแจ้งเตือนก่อน
-task.spawn(function()
-    local warned = false
-    while task.wait(1) do
-        if _G.SST.Auto_Farm_Money then
-            if not warned then
-                warned = true
-                pcall(function()
-                    if HubUI and HubUI.Notify then
-                        HubUI:Notify("Auto Farm Money (Beta)", "ยังไม่มี Remote ที่ใช้ได้ รออัปเดตถัดไป", 4)
-                    end
-                end)
-            end
-        else
-            warned = false
-        end
-    end
-end)
+-- 10b. Auto Farm Money (Beta) - ใช้ตรรกะเดียวกับ Auto Farm Level (มอนสเตอร์ให้ Beli)
+-- (ควบคุมผ่านเงื่อนไขใน Auto Farm Level loop)
 
 -- 11. Auto Chest Loop (Beta - เดินเก็บกล่องทุกเกาะในโลกปัจจุบัน)
 local visitedChests = setmetatable({}, { __mode = "k" })
@@ -1859,8 +1843,7 @@ local function SnapBossSpawn()
     if data and data.Pos then SnapTo(data.Pos) end
 end
 
-local function SnapSword()
-    local swordSpawns = {
+local SwordSpawnPoints = {
         Katana = CFrame.new(-1400, 40, 2300),
         Cutlass = CFrame.new(379, 8, 1510),
         ["Dual Katana"] = CFrame.new(-1250, 40, 2300),
@@ -1895,7 +1878,8 @@ local function SnapSword()
         ["Dark Dagger"] = CFrame.new(6241, 51, -1243),
         ["Shark Anchor"] = CFrame.new(61200, 40, 1500),
     }
-    local p = swordSpawns[_G.SST.Select_Sword]
+local function SnapSword()
+    local p = SwordSpawnPoints[_G.SST.Select_Sword]
     if p then SnapTo(p) end
 end
 
@@ -2274,6 +2258,234 @@ task.spawn(function()
             RaidState.clearedAt = 0
             RaidState.doneAt = 0
             PosMon = nil
+        end
+    end
+end)
+
+-- Auto Second Sea Loop (World1, level >= 700)
+task.spawn(function()
+    local lastTravel = 0
+    while task.wait(0.2) do
+        if _G.SST.Auto_Second_Sea then
+            pcall(function()
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+                if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
+                local level = 0
+                pcall(function() level = LocalPlayer.Data.Level.Value end)
+                if not World1 or level < 700 then return end
+
+                local iceDoor = nil
+                pcall(function()
+                    iceDoor = workspace.Map.Ice.Door
+                end)
+                local doorClosed = iceDoor and iceDoor.CanCollide == true and iceDoor.Transparency == 0
+
+                if doorClosed then
+                    local c1 = CFrame.new(4849.29883, 5.65138149, 719.611877)
+                    if (c1.Position - hrp.Position).Magnitude > 3 then
+                        Tween(c1)
+                        return
+                    end
+                    task.wait(1.1)
+                    pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("DressrosaQuestProgress", "Detective") end)
+                    task.wait(0.5)
+                    pcall(function()
+                        if LocalPlayer.Backpack:FindFirstChild("Key") and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+                            LocalPlayer.Character.Humanoid:EquipTool(LocalPlayer.Backpack:FindFirstChild("Key"))
+                        end
+                    end)
+                    local c2 = CFrame.new(1347.7124, 37.3751602, -1325.6488)
+                    if (c2.Position - hrp.Position).Magnitude > 3 then
+                        Tween(c2)
+                        return
+                    end
+                    task.wait(0.5)
+                    return
+                end
+
+                -- ประตูเปิด: ฟาร์ม Ice Admiral
+                local enemies = workspace:FindFirstChild("Enemies")
+                local iceAdmiral = nil
+                if enemies then
+                    for _, v in ipairs(enemies:GetChildren()) do
+                        if v.Name == "Ice Admiral" and v:FindFirstChild("Humanoid") and v.Humanoid.Health > 0 then
+                            iceAdmiral = v
+                            break
+                        end
+                    end
+                end
+
+                if iceAdmiral then
+                    local bHrp = iceAdmiral:FindFirstChild("HumanoidRootPart")
+                    local bHum = iceAdmiral:FindFirstChild("Humanoid")
+                    if bHrp and bHum and bHum.Health > 0 then
+                        _G.HubFarmState = "farm"
+                        PosMon = bHrp.CFrame
+                        if (bHrp.Position - hrp.Position).Magnitude <= 150 then
+                            Equip(_G.ItemName)
+                            AutoHaki()
+                            local mainPart = iceAdmiral:FindFirstChild("Head") or bHrp
+                            local regAtk, regHit = GetAttackRemotes()
+                            if regAtk then pcall(function() regAtk:FireServer(1) end) end
+                            if regHit then pcall(function() regHit:FireServer(mainPart, { { iceAdmiral, bHrp } }) end) end
+                            local held = char and char:FindFirstChildOfClass("Tool")
+                            if held then pcall(function() held:Activate() end) end
+                        end
+                        bHum.WalkSpeed = 0
+                        bHrp.CanCollide = false
+                        if iceAdmiral:FindFirstChild("Head") then iceAdmiral.Head.CanCollide = false end
+                        Tween(bHrp.CFrame * CFrame.new(5, 10, 7))
+                    end
+                    return
+                end
+
+                local rsIce = ReplicatedStorage:FindFirstChild("Ice Admiral")
+                if rsIce and rsIce:FindFirstChild("HumanoidRootPart") then
+                    Tween(rsIce.HumanoidRootPart.CFrame * CFrame.new(0, 45, 0))
+                    return
+                end
+
+                if os.clock() - lastTravel > 5 then
+                    lastTravel = os.clock()
+                    pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("TravelDressrosa") end)
+                end
+            end)
+        end
+    end
+end)
+
+-- Auto Third Sea Loop (World2, level >= 1500)
+task.spawn(function()
+    while task.wait(0.2) do
+        if _G.SST.Auto_Third_Sea then
+            pcall(function()
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+                if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
+                local level = 0
+                pcall(function() level = LocalPlayer.Data.Level.Value end)
+                if not World2 or level < 1500 then return end
+
+                local check = 0
+                pcall(function()
+                    check = ReplicatedStorage.Remotes.CommF_:InvokeServer("ZQuestProgress", "Check")
+                end)
+
+                if check == 0 then
+                    local c = CFrame.new(-1926.3221435547, 12.819851875305, 1738.3092041016)
+                    if (c.Position - hrp.Position).Magnitude > 10 then
+                        Tween(c)
+                        return
+                    end
+                    task.wait(1.5)
+                    pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("ZQuestProgress", "Begin") end)
+                    task.wait(1.8)
+                    return
+                end
+
+                local enemies = workspace:FindFirstChild("Enemies")
+                local rip = nil
+                if enemies then
+                    for _, v in ipairs(enemies:GetChildren()) do
+                        if v.Name == "rip_indra" and v:FindFirstChild("Humanoid") and v.Humanoid.Health > 0 then
+                            rip = v
+                            break
+                        end
+                    end
+                end
+
+                if rip then
+                    local bHrp = rip:FindFirstChild("HumanoidRootPart")
+                    local bHum = rip:FindFirstChild("Humanoid")
+                    if bHrp and bHum and bHum.Health > 0 then
+                        _G.HubFarmState = "farm"
+                        PosMon = bHrp.CFrame
+                        if (bHrp.Position - hrp.Position).Magnitude <= 150 then
+                            Equip(_G.ItemName)
+                            AutoHaki()
+                            local mainPart = rip:FindFirstChild("Head") or bHrp
+                            local regAtk, regHit = GetAttackRemotes()
+                            if regAtk then pcall(function() regAtk:FireServer(1) end) end
+                            if regHit then pcall(function() regHit:FireServer(mainPart, { { rip, bHrp } }) end) end
+                            local held = char and char:FindFirstChildOfClass("Tool")
+                            if held then pcall(function() held:Activate() end) end
+                        end
+                        bHum.WalkSpeed = 0
+                        bHrp.CanCollide = false
+                        if rip:FindFirstChild("Head") then rip.Head.CanCollide = false end
+                        Tween(bHrp.CFrame * CFrame.new(5, 10, 7))
+                    end
+                    return
+                end
+
+                local spawnC = CFrame.new(-26880.93359375, 22.848554611206, 473.18951416016)
+                if (spawnC.Position - hrp.Position).Magnitude <= 1000 then
+                    Tween(spawnC)
+                    return
+                end
+
+                pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("TravelZou") end)
+            end)
+        end
+    end
+end)
+
+-- Auto Find Sword Loop (farm at selected sword spawn)
+task.spawn(function()
+    while task.wait(0.2) do
+        if _G.SST.Auto_Find_Sword then
+            pcall(function()
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+                if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
+                local sel = _G.SST.Select_Sword
+                local p = SwordSpawnPoints and SwordSpawnPoints[sel]
+                if not p then return end
+
+                if (p.Position - hrp.Position).Magnitude > 60 then
+                    Tween(p)
+                    return
+                end
+
+                -- farm nearest enemy at spawn
+                local enemies = workspace:FindFirstChild("Enemies")
+                local target = nil
+                if enemies then
+                    for _, v in ipairs(enemies:GetChildren()) do
+                        local vHrp = v:FindFirstChild("HumanoidRootPart")
+                        local vHum = v:FindFirstChild("Humanoid")
+                        if vHrp and vHum and vHum.Health > 0 and (vHrp.Position - hrp.Position).Magnitude <= 300 then
+                            target = v
+                            break
+                        end
+                    end
+                end
+                if not target then return end
+
+                local tHrp = target:FindFirstChild("HumanoidRootPart")
+                local tHum = target:FindFirstChild("Humanoid")
+                if not tHrp or not tHum or tHum.Health <= 0 then return end
+                _G.HubFarmState = "farm"
+                PosMon = tHrp.CFrame
+                if (tHrp.Position - hrp.Position).Magnitude <= 150 then
+                    Equip(_G.ItemName)
+                    AutoHaki()
+                    local mainPart = target:FindFirstChild("Head") or tHrp
+                    local regAtk, regHit = GetAttackRemotes()
+                    if regAtk then pcall(function() regAtk:FireServer(1) end) end
+                    if regHit then pcall(function() regHit:FireServer(mainPart, { { target, tHrp } }) end) end
+                    local held = char and char:FindFirstChildOfClass("Tool")
+                    if held then pcall(function() held:Activate() end) end
+                end
+                tHum.WalkSpeed = 0
+                tHrp.CanCollide = false
+                if target:FindFirstChild("Head") then target.Head.CanCollide = false end
+                Tween(tHrp.CFrame * CFrame.new(0, _G.SST.Pos_Y or 25, 0))
+            end)
         end
     end
 end)

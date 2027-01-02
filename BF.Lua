@@ -645,6 +645,14 @@ task.spawn(function()
                 active = "Auto Chest"
             elseif _G.SST.Auto_Raid then
                 active = "Auto Raid"
+            elseif _G.SST.Auto_Second_Sea then
+                active = "Second Sea"
+            elseif _G.SST.Auto_Third_Sea then
+                active = "Third Sea"
+            elseif _G.SST.Auto_Find_Sword then
+                active = "Find Sword"
+            elseif _G.SST.Auto_Farm_Money then
+                active = "Farm Money"
             elseif _G.SST.Auto_Collect_Fruit then
                 active = "Collect Fruit"
             end
@@ -688,7 +696,7 @@ task.spawn(function()
             dbQuest:Set("Quest: " .. ((q and q.Mon) and (tostring(q.Mon) .. " (Q" .. tostring(q.Level or "-") .. ")") or "--"))
             dbSea:Set(World2 and "Second Sea" or (World3 and "Third Sea" or "First Sea"))
             local n = 0
-            for _, k in ipairs({ "Auto_Farm_Level", "Auto_Farm_Material", "Auto_Farm_Boss", "Auto_Farm_All_Boss", "Auto_Chest", "Auto_Chest_Island", "Auto_Collect_Fruit", "Auto_Raid", "Auto_Attack", "Kill_Aura", "Auto_Quest" }) do
+            for _, k in ipairs({ "Auto_Farm_Level", "Auto_Farm_Material", "Auto_Farm_Boss", "Auto_Farm_All_Boss", "Auto_Second_Sea", "Auto_Third_Sea", "Auto_Find_Sword", "Auto_Farm_Money", "Auto_Chest", "Auto_Chest_Island", "Auto_Collect_Fruit", "Auto_Raid", "Auto_Attack", "Kill_Aura", "Auto_Quest" }) do
                 if _G.SST[k] then n = n + 1 end
             end
             dbActive:Set(tostring(n) .. " Active")
