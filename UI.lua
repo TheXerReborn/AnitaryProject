@@ -409,20 +409,9 @@ function Update:AddWindow(hubName, logo, keybind)
                         if conn then conn:Disconnect() end
                     end)
 
-                    -- แตะ Island = สลับมุมมอง 1 -> 2 -> 3
+                    -- แตะ Island 1 ครั้ง = กลับเข้าสู่หน้าต่าง Hub ปกติ
                     header.MouseButton1Click:Connect(function()
-                        islandView = islandView % 3 + 1
-                        refreshIsland()
-                        TweenService:Create(pill, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                            Size = UDim2.new(0, 252, 0, 44)
-                        }):Play()
-                        task.delay(0.14, function()
-                            if pill and pill.Parent then
-                                TweenService:Create(pill, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                                    Size = UDim2.new(0, 264, 0, 44)
-                                }):Play()
-                            end
-                        end)
+                        toggleRestore()
                     end)
 
                     TweenService:Create(pill, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
