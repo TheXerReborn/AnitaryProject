@@ -1066,16 +1066,23 @@ end)
 -- 7. Mob Bringer (Bring Mob)
 -- ใช้ได้ทุกโหมดฟาร์ม: ส่งรายชื่อมอน (names) และจุดปลายทาง (center) เข้ามา
 -- ระยะดึงใช้ค่าจากสไลเดอร์ "Bring Distance" (0-500)
+local function OwnsPart(part)
+    if not isnetworkowner then return true end -- executor ไม่รองรับ จึงเช็กไม่ได้
+    local ok, owned = pcall(isnetworkowner, part)
+    return not ok or owned
+end
+
 function BringMobs(names, center)
-    if not _G.SST.Bring_Mob then return 0 end
+    if not _G.SST.Bring_Mob or not names or #names == 0 then return 0 end
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    if not hrp then return 0 end
     local enemies = workspace:FindFirstChild("Enemies")
-    if not enemies then return 0 end
+    if not hrp or not enemies then return 0 end
     center = center or hrp.CFrame
 
-    -- ขยาย SimulationRadius ให้มอนโหลดไกลขึ้น (ถ้า executor รองรับ)
+    local limit = _G.SST.Select_Bring_Distance or 250
+    if limit <= 0 then return 0 end
+
     pcall(function()
         if sethiddenproperty then
             sethiddenproperty(LocalPlayer, "SimulationRadius", math.huge)
@@ -1087,38 +1094,32 @@ function BringMobs(names, center)
         end
     end)
 
-    local limit = _G.SST.Select_Bring_Distance or 250
-    if limit <= 0 then return 0 end
     local count = 0
     for _, v in ipairs(enemies:GetChildren()) do
         local hum = v:FindFirstChildOfClass("Humanoid")
         local mobHrp = v:FindFirstChild("HumanoidRootPart")
         if hum and mobHrp and hum.Health > 0 then
             local match = false
-            if names and #names > 0 then
-                for _, n in ipairs(names) do
-                    if n and (v.Name == n or string.find(v.Name, n, 1, true)) then
-                        match = true
-                        break
-                    end
+            for _, n in ipairs(names) do
+                if string.find(v.Name, n, 1, true) then
+                    match = true
+                    break
                 end
             end
-            if match then
-                local dist = (mobHrp.Position - hrp.Position).Magnitude
-                if dist <= limit and dist > 3 then
-                    pcall(function()
-                        mobHrp.CFrame = center
-                        mobHrp.Velocity = Vector3.new(0, 0, 0)
-                        mobHrp.RotVelocity = Vector3.new(0, 0, 0)
-                        mobHrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                        mobHrp.CanCollide = false
-                        if v:FindFirstChild("Head") then v.Head.CanCollide = false end
-                        hum.WalkSpeed = 0
-                        hum.JumpPower = 0
-                        hum.JumpHeight = 0
-                    end)
-                    count = count + 1
-                end
+            -- วัดจากจุดรวม ไม่ใช่จากตัวผู้เล่น
+            local dist = (mobHrp.Position - center.Position).Magnitude
+            if match and dist <= limit and OwnsPart(mobHrp) then
+                pcall(function()
+                    if dist > 3 then mobHrp.CFrame = center end
+                    mobHrp.AssemblyLinearVelocity = Vector3.zero
+                    mobHrp.AssemblyAngularVelocity = Vector3.zero
+                    mobHrp.CanCollide = false
+                    if v:FindFirstChild("Head") then v.Head.CanCollide = false end
+                    hum.WalkSpeed = 0
+                    hum.JumpPower = 0
+                    hum.JumpHeight = 0
+                end)
+                count = count + 1
             end
         end
     end
@@ -1393,18 +1394,22 @@ task.spawn(function()
     end
 end)
 
--- 11. Auto Chest Loop (Beta - ใช้ Tween เก็บต่อเนื่องจนกว่าจะปิด)
+-- 11. Auto Chest Loop (Beta - เก็บกล่องด้วย Tween)
+local visitedChests = setmetatable({}, { __mode = "k" })
+local chestNames = { Chest1 = true, Chest2 = true, Chest3 = true }
+
 task.spawn(function()
     while task.wait(0.15) do
         if _G.SST.Auto_Chest then
-            pcall(function()
+            local ok, err = pcall(function()
                 local char = LocalPlayer.Character
                 local hrp = char and char:FindFirstChild("HumanoidRootPart")
                 if not hrp then return end
 
                 local nearest, minDist = nil, math.huge
                 for _, obj in ipairs(workspace:GetDescendants()) do
-                    if (obj.Name == "Chest1" or obj.Name == "Chest2" or obj.Name == "Chest3") and obj:IsA("BasePart") then
+                    if chestNames[obj.Name] and obj:IsA("BasePart") and obj.CanTouch
+                        and (not visitedChests[obj] or os.clock() - visitedChests[obj] > 60) then
                         local d = (obj.Position - hrp.Position).Magnitude
                         if d < minDist then
                             minDist = d
@@ -1412,19 +1417,28 @@ task.spawn(function()
                         end
                     end
                 end
+                if not nearest then return end
 
-                if nearest and nearest.Parent then
-                    repeat
-                        task.wait(0.05)
-                        char = LocalPlayer.Character
-                        hrp = char and char:FindFirstChild("HumanoidRootPart")
-                        if not hrp or not nearest or not nearest.Parent then break end
-                        Tween(nearest.CFrame)
-                    until not _G.SST.Auto_Chest or not nearest.Parent or (hrp.Position - nearest.Position).Magnitude <= 6
-                    StopTween()
-                    task.wait(0.1)
+                local start = os.clock()
+                while _G.SST.Auto_Chest and nearest.Parent and nearest.CanTouch
+                    and os.clock() - start < 30 do
+                    char = LocalPlayer.Character
+                    hrp = char and char:FindFirstChild("HumanoidRootPart")
+                    if not hrp then return end -- ตาย: ยังไม่นับว่าเก็บแล้ว
+                    if (hrp.Position - nearest.Position).Magnitude <= 6 then
+                        task.wait(0.3) -- รอให้เก็บติด
+                        break
+                    end
+                    Tween(nearest.CFrame)
+                    task.wait(0.05)
+                end
+
+                StopTween()
+                if _G.SST.Auto_Chest then
+                    visitedChests[nearest] = os.clock()
                 end
             end)
+            if not ok then warn("Auto_Chest:", err) end
         end
     end
 end)
