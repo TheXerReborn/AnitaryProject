@@ -95,6 +95,10 @@ local defaultSettings = {
     Select_Sword                = "Katana",
     Auto_Find_Sword             = false,
     Auto_Chest                  = false,
+    Auto_Quest                  = false,
+    Kill_Aura                   = false,
+    Kill_Aura_Radius            = 150,
+    Auto_Farm_Money             = false,
     Auto_Random_Fruit           = false,
     Auto_Store_Fruit            = false,
     Auto_Buso                   = true,
@@ -265,9 +269,24 @@ function Hop()
     end
 end
 
--- Rejoin เซิร์ฟเวอร์เดิม
+-- Rejoin เซิร์ฟเวอร์เดิม (ลองกลับเซิร์ฟเวอร์เดิมก่อน ถ้าไม่ได้ให้เข้าเกมใหม่)
 function Rejoin()
-    TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+    local ok = pcall(function()
+        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+    end)
+    if not ok then
+        local ok2, err = pcall(function()
+            TeleportService:Teleport(game.PlaceId, LocalPlayer)
+        end)
+        if not ok2 then
+            warn("Rejoin:", err)
+            pcall(function()
+                if HubUI and HubUI.Notify then
+                    HubUI:Notify("Rejoin", "Rejoin ไม่สำเร็จ กรุณาลองอีกครั้ง", 3)
+                end
+            end)
+        end
+    end
 end
 -- ฟังก์ชันหยุด Tween
 function StopTween()
@@ -427,11 +446,11 @@ local function GetAttackRemotes()
     return foundA, foundH
 end
 
-local function GetAttackTargets(hrp)
+local function GetAttackTargets(hrp, range)
     local enemies = workspace:FindFirstChild("Enemies")
     if not enemies then return nil, nil end
 
-    local maxRange = 60
+    local maxRange = tonumber(range) or 60
     local slots = {}
     for _, enemy in ipairs(enemies:GetChildren()) do
         local eHrp = enemy:FindFirstChild("HumanoidRootPart")
@@ -461,7 +480,7 @@ local function GetAttackTargets(hrp)
     return mainPart, targets
 end
 
-function Click()
+function Click(range)
     local success, attacked = pcall(function()
         local char = LocalPlayer.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -470,7 +489,7 @@ function Click()
 
         if not char:FindFirstChildOfClass("Tool") then return false end
 
-        local mainPart, targets = GetAttackTargets(hrp)
+        local mainPart, targets = GetAttackTargets(hrp, range)
         if not mainPart then return false end
 
         local regAtk, regHit = GetAttackRemotes()
@@ -479,7 +498,6 @@ function Click()
             return false
         end
 
-        print("main:", mainPart.Parent.Name, "others:", #targets) -- ลบได้เมื่อเทสเสร็จ
         regAtk:FireServer(0)
         regHit:FireServer(mainPart, targets)
         return true
@@ -1060,6 +1078,37 @@ RunService.Heartbeat:Connect(function(dt)
     end
 end)
 
+-- 2b. Kill Aura Loop (โจมตีมอนทุกตัวรอบตัวภายในระยะที่ตั้ง)
+local auraAccum = 0
+RunService.Heartbeat:Connect(function(dt)
+    if not _G.SST or not _G.SST.Kill_Aura then
+        auraAccum = 0
+        return
+    end
+
+    local delay = 0.1
+    local mode = _G.SST.Select_Mode_Attack
+    if mode == "Fast" then
+        delay = 0.01
+    elseif mode == "Slow" then
+        delay = 0.25
+    end
+    local custom = tonumber(_G.SpeedAttack)
+    if custom and custom > 0 then delay = custom end
+
+    auraAccum = auraAccum + dt
+    if auraAccum >= delay then
+        auraAccum = auraAccum % delay
+        pcall(function()
+            local char = LocalPlayer.Character
+            if not char then return end
+            if not char:FindFirstChildOfClass("Tool") then Equip(_G.ItemName) end
+            AutoHaki()
+            Click(_G.SST.Kill_Aura_Radius or 150)
+        end)
+    end
+end)
+
 -- 3. Auto Stats Loop
 task.spawn(function()
     while task.wait(0.5) do
@@ -1544,6 +1593,45 @@ task.spawn(function()
     end
 end)
 
+-- 8b. Auto Quest Loop (รับเควสอัตโนมัติเมื่อไม่มีเควส หรือเควสไม่ตรงเลเวล)
+task.spawn(function()
+    while task.wait(0.5) do
+        if _G.SST.Auto_Quest and not _G.SST.Auto_Farm_Level then
+            pcall(function()
+                local player = LocalPlayer
+                local char = player.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+                local pGui = player:FindFirstChild("PlayerGui")
+                local hudRoot = pGui and pGui:FindFirstChild("HUDRoot")
+                local questGui = (hudRoot and hudRoot:FindFirstChild("Root") and hudRoot.Root:FindFirstChild("HUD") and hudRoot.Root.HUD:FindFirstChild("CoreSafeArea") and hudRoot.Root.HUD.CoreSafeArea:FindFirstChild("QuestWindow"))
+                    or (pGui and pGui:FindFirstChild("Main") and pGui.Main:FindFirstChild("Quest"))
+                QuestFunction()
+
+                if questGui and questGui.Visible then
+                    -- เควสค้างจากเลเวลเดิม: ทิ้งแล้วรับใหม่ให้ตรงเลเวล
+                    local title = pGui:FindFirstChild("Main") and pGui.Main:FindFirstChild("Quest") and pGui.Main.Quest:FindFirstChild("Container") and pGui.Main.Quest.Container:FindFirstChild("QuestTitle") and pGui.Main.Quest.Container.QuestTitle:FindFirstChild("Title")
+                    if title and NameMon and NameMon ~= "" and not string.find(tostring(title.Text), NameMon, 1, true) then
+                        ReplicatedStorage.Remotes.CommF_:InvokeServer("AbandonQuest")
+                        task.wait(0.3)
+                        return
+                    end
+                    return
+                end
+
+                if CFrameQuest then
+                    if (CFrameQuest.Position - hrp.Position).Magnitude > 5 then
+                        Tween(CFrameQuest)
+                    else
+                        ReplicatedStorage.Remotes.CommF_:InvokeServer("StartQuest", NameQuest, LevelQuest)
+                        task.wait(0.5)
+                    end
+                end
+            end)
+        end
+    end
+end)
+
 -- 9. Anti-AFK (ป้องกันโดนเตะเมื่อเปิดฟาร์มยาว)
 pcall(function()
     local vu = game:GetService("VirtualUser")
@@ -1564,34 +1652,152 @@ task.spawn(function()
     end
 end)
 
--- 11. Auto Chest Loop (Beta - เก็บกล่องด้วย Tween)
+-- 10b. Auto Farm Money (Beta) - ยังไม่มี Remote ที่ใช้ได้ จึงแจ้งเตือนก่อน
+task.spawn(function()
+    local warned = false
+    while task.wait(1) do
+        if _G.SST.Auto_Farm_Money then
+            if not warned then
+                warned = true
+                pcall(function()
+                    if HubUI and HubUI.Notify then
+                        HubUI:Notify("Auto Farm Money (Beta)", "ยังไม่มี Remote ที่ใช้ได้ รออัปเดตถัดไป", 4)
+                    end
+                end)
+            end
+        else
+            warned = false
+        end
+    end
+end)
+
+-- 11. Auto Chest Loop (Beta - เดินเก็บกล่องทุกเกาะในโลกปัจจุบัน)
 local visitedChests = setmetatable({}, { __mode = "k" })
 local chestNames = { Chest1 = true, Chest2 = true, Chest3 = true }
+local CollectionService = game:GetService("CollectionService")
+
+local function IsChestPart(obj)
+    if not obj or not obj:IsA("BasePart") then return false end
+    if obj:GetAttribute("IsDisabled") then return false end
+    if chestNames[obj.Name] then return true end
+    return CollectionService:HasTag(obj, "_ChestTagged")
+end
+
+-- หีบที่โหลดอยู่ในระยะจากจุด center
+local function GetChestList(center, radius)
+    local list, seen = {}, {}
+    local function Add(obj)
+        if seen[obj] or not IsChestPart(obj) then return end
+        seen[obj] = true
+        if not center or (obj.Position - center).Magnitude <= radius then
+            table.insert(list, obj)
+        end
+    end
+    for _, obj in ipairs(CollectionService:GetTagged("_ChestTagged")) do
+        if typeof(obj) == "Instance" and obj:IsA("BasePart") then Add(obj) end
+    end
+    local models = workspace:FindFirstChild("ChestModels")
+    if models then
+        for _, m in ipairs(models:GetChildren()) do
+            if m:IsA("BasePart") then
+                if chestNames[m.Name] then Add(m) end
+            elseif chestNames[m.Name] then
+                local p = m:FindFirstChildWhichIsA("BasePart", true)
+                if p then Add(p) end
+            end
+        end
+    end
+    local map = workspace:FindFirstChild("Map")
+    if map then
+        for _, d in ipairs(map:GetDescendants()) do
+            if d:IsA("BasePart") and chestNames[d.Name] then Add(d) end
+        end
+    end
+    return list
+end
+
+-- จุดกลางเกาะทั้งหมดในโลกปัจจุบัน (อ่านจากแผนที่เกม)
+local function GetIslandPoints()
+    local pts, seenPos = {}, {}
+    local function AddPos(pos)
+        if not pos then return end
+        for _, q in ipairs(seenPos) do
+            if (q - pos).Magnitude < 80 then return end
+        end
+        table.insert(seenPos, pos)
+        table.insert(pts, pos)
+    end
+    local map = workspace:FindFirstChild("Map")
+    if map then
+        for _, m in ipairs(map:GetChildren()) do
+            if m:IsA("Model") or m:IsA("BasePart") then
+                local ok, pos = pcall(function()
+                    if m:IsA("BasePart") then return m.Position end
+                    return m:GetPivot().Position
+                end)
+                if ok then AddPos(pos) end
+            end
+        end
+    end
+    if #pts == 0 then
+        local worldOrigin = workspace:FindFirstChild("_WorldOrigin")
+        local locs = (worldOrigin and worldOrigin:FindFirstChild("Locations")) or ReplicatedStorage:FindFirstChild("Locations")
+        if locs then
+            for _, m in ipairs(locs:GetChildren()) do
+                local ok, pos = pcall(function()
+                    if m:IsA("BasePart") then return m.Position end
+                    if m:IsA("Model") then return m:GetPivot().Position end
+                end)
+                if ok then AddPos(pos) end
+            end
+        end
+    end
+    return pts
+end
 
 task.spawn(function()
-    while task.wait(0.15) do
+    local islandPts, islandIndex = nil, 0
+    while task.wait(0.2) do
         if _G.SST.Auto_Chest then
             local ok, err = pcall(function()
                 local char = LocalPlayer.Character
                 local hrp = char and char:FindFirstChild("HumanoidRootPart")
                 if not hrp then return end
+                if FarmStats.startTime == 0 then FarmStats.startTime = os.clock() end
 
+                if not islandPts or #islandPts == 0 then
+                    islandPts = GetIslandPoints()
+                    islandIndex = 0
+                end
+
+                -- หาหีบที่โหลดอยู่ใกล้ตัวก่อน
+                local chests = GetChestList(hrp.Position, 450)
                 local nearest, minDist = nil, math.huge
-                for _, obj in ipairs(workspace:GetDescendants()) do
-                    if chestNames[obj.Name] and obj:IsA("BasePart") and obj.CanTouch
-                        and (not visitedChests[obj] or os.clock() - visitedChests[obj] > 60) then
-                        local d = (obj.Position - hrp.Position).Magnitude
-                        if d < minDist then
-                            minDist = d
-                            nearest = obj
-                        end
+                for _, c in ipairs(chests) do
+                    if visitedChests[c] == nil or os.clock() - visitedChests[c] > 60 then
+                        local d = (c.Position - hrp.Position).Magnitude
+                        if d < minDist then minDist = d; nearest = c end
                     end
                 end
-                if not nearest then return end
+
+                if not nearest then
+                    -- ไม่มีหีบใกล้ตัว: เดินไปเกาะถัดไปเพื่อให้หีบโหลด
+                    if #islandPts == 0 then return end
+                    islandIndex = islandIndex + 1
+                    if islandIndex > #islandPts then islandIndex = 1 end
+                    local p = islandPts[islandIndex]
+                    if (p - hrp.Position).Magnitude > 150 then
+                        Tween(CFrame.new(p + Vector3.new(0, 25, 0)))
+                        task.wait(1.5) -- รอให้หีบบนเกาะโหลด
+                    else
+                        task.wait(0.4)
+                    end
+                    return
+                end
 
                 local start = os.clock()
-                while _G.SST.Auto_Chest and nearest.Parent and nearest.CanTouch
-                    and os.clock() - start < 30 do
+                while _G.SST.Auto_Chest and nearest.Parent and not nearest:GetAttribute("IsDisabled")
+                    and os.clock() - start < 20 do
                     char = LocalPlayer.Character
                     hrp = char and char:FindFirstChild("HumanoidRootPart")
                     if not hrp then return end -- ตาย: ยังไม่นับว่าเก็บแล้ว
@@ -1609,6 +1815,8 @@ task.spawn(function()
                 end
             end)
             if not ok then warn("Auto_Chest:", err) end
+        else
+            islandPts, islandIndex = nil, 0
         end
     end
 end)

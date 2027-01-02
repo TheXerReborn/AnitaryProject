@@ -381,7 +381,7 @@ function Update:AddWindow(hubName, logo, keybind)
                     -- สถานะสีขอบ: เขียว=กำลังฟาร์ม, ส้ม=รอเกิดมอน, แดง=หยุด
                     local function farmStateColor()
                         local st = _G.SST
-                        local active = st and (st.Auto_Farm_Level or st.Auto_Farm_Material or st.Auto_Farm_Boss or st.Auto_Farm_All_Boss or st.Auto_Chest or st.Auto_Chest_Island or st.Auto_Collect_Fruit or st.Auto_Attack)
+                        local active = st and (st.Auto_Farm_Level or st.Auto_Farm_Material or st.Auto_Farm_Boss or st.Auto_Farm_All_Boss or st.Auto_Chest or st.Auto_Chest_Island or st.Auto_Collect_Fruit or st.Auto_Attack or st.Kill_Aura)
                         if not active then return Color3.fromRGB(235, 80, 80), 0.35 end
                         if _G.HubFarmState == "wait" then return Color3.fromRGB(255, 165, 0), 0.1 end
                         return Color3.fromRGB(52, 199, 89), 0
@@ -679,7 +679,7 @@ function Update:AddWindow(hubName, logo, keybind)
                         local lv = 0
                         pcall(function() lv = game:GetService("Players").LocalPlayer.Data.Level.Value end)
                         local st = _G.SST
-                        local active = st and (st.Auto_Farm_Level or st.Auto_Farm_Material or st.Auto_Farm_Boss or st.Auto_Farm_All_Boss or st.Auto_Chest or st.Auto_Chest_Island or st.Auto_Collect_Fruit)
+                        local active = st and (st.Auto_Farm_Level or st.Auto_Farm_Material or st.Auto_Farm_Boss or st.Auto_Farm_All_Boss or st.Auto_Chest or st.Auto_Chest_Island or st.Auto_Collect_Fruit or st.Kill_Aura)
                         local kills, t = 0, 0
                         if _G.FarmStats then
                             kills = _G.FarmStats.kills or 0
@@ -749,6 +749,7 @@ function Update:AddWindow(hubName, logo, keybind)
                             if st.Auto_Chest_Island then n = n + 1 end
                             if st.Auto_Collect_Fruit then n = n + 1 end
                             if st.Auto_Attack then n = n + 1 end
+                            if st.Kill_Aura then n = n + 1 end
                         end
                         return n
                     end
@@ -1618,12 +1619,18 @@ function Update:AddWindow(hubName, logo, keybind)
             clickZone.BackgroundTransparency = 1
             clickZone.Text = ""
 
-            clickZone.MouseButton1Click:Connect(function()
-                toggled = not toggled
+            local obj = {}
+            function obj:Set(v)
+                toggled = v and true or false
                 btn.Text = toggled and "✔" or ""
                 btn.BackgroundColor3 = toggled and Color3.fromRGB(0, 200, 100) or Color3.fromRGB(50, 50, 50)
+            end
+
+            clickZone.MouseButton1Click:Connect(function()
+                obj:Set(not toggled)
                 if cb then pcall(cb, toggled) end
             end)
+            return obj
         end
         function elements:AddToggleL(text, default, cb) addTog(MainFramePage, text, default, cb) end
         function elements:AddToggleR(text, default, cb) addTog(MainFramePage2, text, default, cb) end

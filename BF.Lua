@@ -62,7 +62,35 @@ DB:AddBannerL("IDEKHERE HUB", "Blox Fruits • Live Dashboard")
 DB:AddSeperatorL("Player")
 local dbPlayer = DB:AddLabelL("Player: --")
 local dbExp    = DB:AddProgressL("EXP Progress")
+local dbBeli   = DB:AddStatL("Beli (Session)")
+local dbRate   = DB:AddStatL("EXP Rate")
 local dbQuest  = DB:AddLabelL("Quest: --")
+
+DB:AddSeperatorL("Quick Toggle")
+local qLevel = DB:AddToggleL("Auto Farm Level", _G.SST.Auto_Farm_Level, function(vu)
+    _G.SST.Auto_Farm_Level = vu
+    SS()
+    if not vu then StopTween() end
+    if vu then Core.SnapBossSpawn() end
+end)
+local qAttack = DB:AddToggleL("Auto Attack", _G.SST.Auto_Attack, function(vu)
+    _G.SST.Auto_Attack = vu
+    SS()
+end)
+local qAura = DB:AddToggleL("Kill Aura", _G.SST.Kill_Aura, function(vu)
+    _G.SST.Kill_Aura = vu
+    SS()
+end)
+local qBring = DB:AddToggleL("Bring Mob", _G.SST.Bring_Mob, function(vu)
+    _G.SST.Bring_Mob = vu
+    SS()
+end)
+local qChest = DB:AddToggleL("Auto Chest", _G.SST.Auto_Chest, function(vu)
+    _G.SST.Auto_Chest = vu
+    SS()
+    if not vu then StopTween() end
+    if vu then Core.SnapChest() end
+end)
 
 DB:AddBannerR("FARM STATUS", "Real-time farm monitor")
 DB:AddSeperatorR("Status")
@@ -146,6 +174,20 @@ MS:AddToggleL("Auto Farm All Boss Hop", _G.SST.Auto_Farm_All_Boss_Hop, function(
     SS()
 end)
 
+MS:AddSeperatorL("Quest & Chest")
+MS:AddToggleL("Auto Quest", _G.SST.Auto_Quest, function(vu)
+    _G.SST.Auto_Quest = vu
+    SS()
+    if not vu then StopTween() end
+end)
+
+MS:AddToggleL("Auto Chest (Beta)", _G.SST.Auto_Chest, function(vu)
+    _G.SST.Auto_Chest = vu
+    SS()
+    if not vu then StopTween() end
+    if vu then Core.SnapChest() end
+end)
+
 -- Right Column (MS)
 MS:AddSeperatorR("Weapon & Attack")
 MS:AddDropdownR("Select Weapon Type", {"Melee", "Sword", "Gun", "Blox Fruit"}, _G.SST.Select_Item_Type, function(vu)
@@ -163,6 +205,17 @@ end)
 
 MS:AddToggleR("Auto Attack", _G.SST.Auto_Attack, function(vu)
     _G.SST.Auto_Attack = vu
+    SS()
+end)
+
+MS:AddSeperatorR("Kill Aura")
+MS:AddSliderR("Aura Radius", 30, 500, _G.SST.Kill_Aura_Radius or 150, function(vu)
+    _G.SST.Kill_Aura_Radius = vu
+    SS()
+end)
+
+MS:AddToggleR("Kill Aura", _G.SST.Kill_Aura, function(vu)
+    _G.SST.Kill_Aura = vu
     SS()
 end)
 
@@ -346,11 +399,9 @@ end)
 local SC = HubUI:AddSecretTab("Secret", "1234")
 
 SC:AddSeperatorL("Beta Function")
-SC:AddToggleL("Auto Chest (Beta)", _G.SST.Auto_Chest, function(v)
-    _G.SST.Auto_Chest = v
+SC:AddToggleL("Auto Farm Money (Beta)", _G.SST.Auto_Farm_Money, function(v)
+    _G.SST.Auto_Farm_Money = v
     SS()
-    if not v then StopTween() end
-    if v then Core.SnapChest() end
 end)
 
 SC:AddToggleL("Auto Random Fruit (Beta)", _G.SST.Auto_Random_Fruit, function(v)
@@ -436,6 +487,19 @@ local function FormatFarmTime(sec)
     return string.format("%02d:%02d", math.floor(sec / 60), sec % 60)
 end
 
+local function FormatShort(n)
+    n = math.floor(n or 0)
+    if n >= 1e9 then return string.format("%.2fB", n / 1e9) end
+    if n >= 1e6 then return string.format("%.2fM", n / 1e6) end
+    if n >= 1e3 then return string.format("%.1fK", n / 1e3) end
+    return tostring(n)
+end
+
+-- ตัวนับรายได้ต่อชั่วโมงสำหรับ Dashboard
+local sessionStart = os.clock()
+local lastBeli, lastExp = nil, nil
+local totalBeliGain, totalExpGain = 0, 0
+
 task.spawn(function()
     while task.wait(1) do
         pcall(function()
@@ -472,11 +536,29 @@ task.spawn(function()
             local need = math.max(1, math.ceil(2 * (lv ^ 2.3) + 84))
             local pct = math.floor(math.clamp(exp / need, 0, 1) * 100)
             dbExp:Set(pct, "Lv " .. tostring(lv) .. " • " .. tostring(pct) .. "%")
+            -- Stat Tracker: Beli และ EXP ที่ได้ต่อชั่วโมง
+            local beli = 0
+            pcall(function() beli = data.Beli.Value end)
+            if lastBeli then totalBeliGain = totalBeliGain + math.max(0, beli - lastBeli) end
+            if lastExp then
+                local dExp = exp - lastExp
+                if dExp >= 0 then totalExpGain = totalExpGain + dExp end
+            end
+            lastBeli, lastExp = beli, exp
+            local hours = math.max((os.clock() - sessionStart) / 3600, 1 / 3600)
+            dbBeli:Set(FormatShort(beli) .. "  (+" .. FormatShort(math.floor(totalBeliGain / hours)) .. " /h)")
+            dbRate:Set("+" .. FormatShort(math.floor(totalExpGain / hours)) .. " EXP /h")
+            -- Sync ปุ่ม Quick Toggle ให้ตรงกับค่าจริง
+            qLevel:Set(_G.SST.Auto_Farm_Level)
+            qAttack:Set(_G.SST.Auto_Attack)
+            qAura:Set(_G.SST.Kill_Aura)
+            qBring:Set(_G.SST.Bring_Mob)
+            qChest:Set(_G.SST.Auto_Chest)
             local q = _G.CurrentQuest
             dbQuest:Set("Quest: " .. ((q and q.Mon) and (tostring(q.Mon) .. " (Q" .. tostring(q.Level or "-") .. ")") or "--"))
             dbSea:Set(World2 and "Second Sea" or (World3 and "Third Sea" or "First Sea"))
             local n = 0
-            for _, k in ipairs({ "Auto_Farm_Level", "Auto_Farm_Material", "Auto_Farm_Boss", "Auto_Farm_All_Boss", "Auto_Chest", "Auto_Chest_Island", "Auto_Collect_Fruit", "Auto_Attack" }) do
+            for _, k in ipairs({ "Auto_Farm_Level", "Auto_Farm_Material", "Auto_Farm_Boss", "Auto_Farm_All_Boss", "Auto_Chest", "Auto_Chest_Island", "Auto_Collect_Fruit", "Auto_Attack", "Kill_Aura", "Auto_Quest" }) do
                 if _G.SST[k] then n = n + 1 end
             end
             dbActive:Set(tostring(n) .. " Active")
