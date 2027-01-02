@@ -192,6 +192,7 @@ end)
 -- [PART 4] CORE UTILITIES & MOVEMENT
 -- ================================================================
 local currentTween   = nil
+local currentTweenTarget = nil
 local StopTweenFlag  = false
 local NotAutoEquip   = false
 
@@ -254,6 +255,7 @@ function StopTween()
         currentTween:Cancel()
         currentTween = nil
     end
+    currentTweenTarget = nil
     local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
     if hrp and hrp:FindFirstChild("BodyClip") then
         hrp.BodyClip:Destroy()
@@ -261,7 +263,7 @@ function StopTween()
     StopTweenFlag = false
 end
 
--- ฟังก์ชันเดินทางแบบ Tween & Instant TP
+-- ฟังก์ชันเดินทางแบบ Tween อย่างเดียว (ไม่มีการวาร์ปทันที)
 function Tween(Pos)
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -275,25 +277,25 @@ function Tween(Pos)
     end
 
     local speed = _G.SST.Tween_Speed or 250
-    local tpDist = _G.SST.Distance_For_Tp or 150
     local tweenTime = math.max(distance / speed, 0.05)
-
-    if distance <= tpDist then
-        if currentTween then currentTween:Cancel() end
-        hrp.CFrame = Pos
-        return
-    end
 
     if StopTweenFlag then
         if currentTween then currentTween:Cancel() end
         return
     end
 
-    if not currentTween or (currentTween.PlaybackState ~= Enum.PlaybackState.Playing) then
-        local tweenInfo = TweenInfo.new(tweenTime, Enum.EasingStyle.Linear)
-        currentTween = TweenService:Create(hrp, tweenInfo, {CFrame = Pos})
-        currentTween:Play()
+    -- ถ้าจุดหมายเดิมและ tween ยังเล่นอยู่ ไม่ต้องเริ่มใหม่
+    if currentTween and currentTween.PlaybackState == Enum.PlaybackState.Playing then
+        if currentTweenTarget and (currentTweenTarget.Position - Pos.Position).Magnitude < 1 then
+            return
+        end
+        currentTween:Cancel()
     end
+
+    currentTweenTarget = Pos
+    local tweenInfo = TweenInfo.new(tweenTime, Enum.EasingStyle.Linear)
+    currentTween = TweenService:Create(hrp, tweenInfo, {CFrame = Pos})
+    currentTween:Play()
 end
 
 -- ฟังก์ชันสวมใส่อาวุธ
@@ -1133,7 +1135,9 @@ function BringMobs(names, center)
                 local dist = (mobHrp.Position - hrp.Position).Magnitude
                 if dist <= limit and dist > 3 then
                     pcall(function()
-                        mobHrp.CFrame = center
+                        TweenService:Create(mobHrp, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                            CFrame = center
+                        }):Play()
                         mobHrp.Velocity = Vector3.new(0, 0, 0)
                         mobHrp.RotVelocity = Vector3.new(0, 0, 0)
                         mobHrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
@@ -1441,6 +1445,7 @@ local function ResetSettings()
 end
 
 -- ฟังก์ชันเดี่ยวๆ ที่ปุ่มใน BF.Lua เรียกใช้ (สร้างเมนูแล้ว Snap ตามที่เลือก แทนการรอ loop)
+-- ย้ายตัวละครไปจุดหมายด้วย Tween เท่านั้น (ไม่วาร์ปทันที)
 local function SnapTo(CFrame)
     StopTween()
     local char = LocalPlayer.Character
@@ -1448,8 +1453,9 @@ local function SnapTo(CFrame)
     local hum = char and char:FindFirstChild("Humanoid")
     if not hrp then return end
     if hum then hum.Sit = false end
-    hrp.CFrame = CFrame
-    hrp.Velocity = Vector3.new(0, 0, 0)
+    currentTweenTarget = nil
+    StopTweenFlag = false
+    Tween(CFrame)
 end
 
 local function SnapMaterial()
