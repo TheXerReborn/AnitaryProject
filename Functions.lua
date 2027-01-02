@@ -461,18 +461,16 @@ function Click()
             fired = true
         end
         if regHit then
+            -- ยิงรวมทุกตัวในครั้งเดียว
             pcall(function() regHit:FireServer(mainPart, targets) end)
-            fired = true
-            -- ยิงรายตัวให้มอนตัวที่เหลือด้วย เผื่อเซิร์ฟเวอร์รับเป้าหมายเดียวต่อครั้ง
-            for i = 2, #targets do
+            -- แล้วยิงแยกเป็นรายตัวด้วย Head ของแต่ละตัว เผื่อเซิร์ฟเวอร์รับเป้าหมายเดียวต่อครั้ง
+            for i = 1, #targets do
                 local e, p = targets[i][1], targets[i][2]
                 local eh = e:FindFirstChild("Head") or p
                 pcall(function() regHit:FireServer(eh, { { e, p } }) end)
             end
+            fired = true
         end
-
-        -- Activate Tool ที่ถืออยู่
-        pcall(function() tool:Activate() end)
 
         return fired
     end)
