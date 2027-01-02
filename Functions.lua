@@ -277,7 +277,16 @@ function Tween(Pos)
     end
 
     local speed = _G.SST.Tween_Speed or 250
+    local tpDist = _G.SST.Distance_For_Tp or 150
     local tweenTime = math.max(distance / speed, 0.05)
+
+    -- ระยะสั้นกว่า Distance_For_Tp = วาร์ปทันที
+    if distance <= tpDist then
+        if currentTween then currentTween:Cancel() end
+        currentTweenTarget = nil
+        hrp.CFrame = Pos
+        return
+    end
 
     if StopTweenFlag then
         if currentTween then currentTween:Cancel() end
